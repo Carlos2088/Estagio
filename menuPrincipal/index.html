@@ -167,16 +167,23 @@
 
             <!-- Agendamentos -->
             <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
-                <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
                     <h3 class="text-lg font-medium text-slate-200 flex items-center space-x-2">
                         <i class="fa-solid fa-clock text-[#e06666]"></i><span id="tituloAgendamentos">Agendamentos do
                             Dia</span>
                     </h3>
-                    <button type="button" onclick="abrirModal()"
-                        class="w-9 h-9 rounded-full bg-[#e06666] hover:bg-[#d05555] text-white shadow-md transition"
-                        aria-label="Adicionar agendamento" title="Adicionar agendamento">
-                        <i class="fa-solid fa-plus"></i>
-                    </button>
+                    <div class="flex items-center space-x-2">
+                        <button type="button" onclick="abrirModalRelatorioAgendamentos()"
+                            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center space-x-2 border border-slate-700 transition shadow">
+                            <i class="fa-solid fa-file-pdf text-[#e06666]"></i>
+                            <span>Relatório de Agendamentos</span>
+                        </button>
+                        <button type="button" onclick="abrirModal()"
+                            class="w-9 h-9 rounded-full bg-[#e06666] hover:bg-[#d05555] text-white shadow-md transition"
+                            aria-label="Adicionar agendamento" title="Adicionar agendamento">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
                 </div>
                 <div id="listaAgendamentos" class="space-y-3"></div>
             </section>
@@ -203,6 +210,108 @@
             </section>
         </div>
     </main>
+
+        <!-- MODAL RELATÓRIO DE AGENDAMENTOS -->
+    <div id="modalRelatorioAgendamentos" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+        <div class="w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-[#1C2541]/40">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-100 flex items-center space-x-2">
+                        <i class="fa-solid fa-file-invoice text-[#e06666]"></i>
+                        <span>Relatório de Agendamentos e Serviços</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-1">Filtre por período, status ou cliente para analisar e emitir o relatório em PDF.</p>
+                </div>
+                <button type="button" onclick="fecharModalRelatorioAgendamentos()" class="text-slate-400 hover:text-white transition text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Filtros do Relatório -->
+            <div class="p-5 bg-slate-950/60 border-b border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Período</label>
+                    <select id="relAgPeriodo" onchange="aoMudarPeriodoRelAg()" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-[#e06666]">
+                        <option value="diaSelecionado">Dia Selecionado no Calendário</option>
+                        <option value="hoje">Hoje</option>
+                        <option value="mes">Mês Atual</option>
+                        <option value="todos">Todos os Registros</option>
+                        <option value="custom">Personalizado (De/Até)</option>
+                    </select>
+                </div>
+                <div id="relAgBoxDatas" class="hidden sm:col-span-2 grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-400 font-semibold mb-1">Data Inicial</label>
+                        <input type="date" id="relAgDataIni" onchange="atualizarPreviaRelAg()" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-[#e06666]">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 font-semibold mb-1">Data Final</label>
+                        <input type="date" id="relAgDataFim" onchange="atualizarPreviaRelAg()" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-[#e06666]">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Status</label>
+                    <select id="relAgStatus" onchange="atualizarPreviaRelAg()" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-[#e06666]">
+                        <option value="">Todos os status</option>
+                        <option value="Agendado">Agendado</option>
+                        <option value="Em Andamento">Em Andamento</option>
+                        <option value="Concluído">Concluído</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Buscar Cliente / Moto</label>
+                    <input type="text" id="relAgBusca" oninput="atualizarPreviaRelAg()" placeholder="Ex: Honda, João..." class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-[#e06666]">
+                </div>
+            </div>
+
+            <!-- KPIs / Resumo Rápido -->
+            <div class="px-6 py-4 bg-slate-900 border-b border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div class="p-3 rounded-xl bg-slate-800/50 border border-slate-800">
+                    <p class="text-[10px] text-slate-400 uppercase font-semibold">Total no Período</p>
+                    <p class="text-xl font-bold text-slate-100 mt-0.5" id="relAgKpiTotal">0</p>
+                </div>
+                <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20">
+                    <p class="text-[10px] text-sky-400 uppercase font-semibold">Agendado</p>
+                    <p class="text-xl font-bold text-sky-400 mt-0.5" id="relAgKpiAgendados">0</p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <p class="text-[10px] text-amber-400 uppercase font-semibold">Em Andamento</p>
+                    <p class="text-xl font-bold text-amber-400 mt-0.5" id="relAgKpiAndamento">0</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <p class="text-[10px] text-emerald-400 uppercase font-semibold">Concluídos</p>
+                    <p class="text-xl font-bold text-emerald-400 mt-0.5" id="relAgKpiConcluidos">0</p>
+                </div>
+            </div>
+
+            <!-- Tabela de Prévia -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-800/80 border-b border-slate-700 text-slate-400 uppercase font-semibold">
+                            <th class="p-3">Data</th>
+                            <th class="p-3">Horário</th>
+                            <th class="p-3">Cliente</th>
+                            <th class="p-3">Serviço / Moto</th>
+                            <th class="p-3 text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="relAgTabelaPrevia" class="divide-y divide-slate-800 text-slate-200">
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Rodapé do Modal -->
+            <div class="p-4 border-t border-slate-800 bg-slate-900/90 flex justify-between items-center flex-wrap gap-2">
+                <span class="text-xs text-slate-400" id="relAgMsgRodape">Agendamentos encontrados: 0</span>
+                <div class="flex space-x-2">
+                    <button type="button" onclick="fecharModalRelatorioAgendamentos()" class="px-4 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 text-xs font-medium transition">Fechar</button>
+                    <button type="button" onclick="gerarPdfAgendamentos()" class="px-5 py-2.5 rounded-xl bg-[#e06666] hover:bg-[#d05555] text-white text-xs font-bold transition shadow-lg flex items-center space-x-2">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span>Gerar PDF Formatado</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL NOVO AGENDAMENTO -->
     <div id="modalAgendamento" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
@@ -241,6 +350,9 @@
         </div>
     </div>
 
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="../FrontApi/RelatoriosPdf.js"></script>
     <script src="../FrontApi/Api.js"></script>
     <script src="scriptMP.js"></script>
 </body>

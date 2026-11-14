@@ -1,7 +1,6 @@
 /* ===== Configuração ===== */
-const LOGIN_URL = '../telaLogin/index.html'; // ajuste para o nome real do arquivo do login
+const LOGIN_URL = '../telaLogin/index.html';
 const SESSAO_KEY = 'motorpoint_user_session';
-// Nomes possíveis dos campos da peça (ajuste se o seu cadastro usar outros)
 const CAMPOS = {
   codigo: ['codigoInterno','codInterno','codigo','cod'],
   descricao: ['descricao','nome'],
@@ -17,19 +16,41 @@ const $ = id => document.getElementById(id);
 const ler = (k, p) => { try { return JSON.parse(localStorage.getItem(k)) || p; } catch (e) { return p; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
-const pick = (o, k) => { for (const c of CAMPOS[k]) if (o[c] !== undefined && o[c] !== '') return o[c]; };
-const keyOf = (o, k) => CAMPOS[k].find(c => o[c] !== undefined && o[c] !== '') || CAMPOS[k][0];
+const pick = (o, k) => { for (const c of CAMPOS[k]) if (o && o[c] !== undefined && o[c] !== '') return o[c]; };
+const keyOf = (o, k) => CAMPOS[k].find(c => o && o[c] !== undefined && o[c] !== '') || CAMPOS[k][0];
 const pid = p => String(p.id !== undefined ? p.id : (pick(p, 'codigo') || ''));
 const num = v => { if (typeof v === 'number') return v; let s = String(v == null ? '' : v).replace(/[^\d,.-]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isNaN(n) ? 0 : n; };
-const money = n => n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const money = n => (Number(n) || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const fmtNum = n => String(n).padStart(4, '0');
-const fmtData = iso => new Date(iso).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
-const totalDe = itens => itens.reduce((s, i) => s + num(i.preco) * i.qtd, 0);
+const fmtData = iso => iso ? new Date(iso).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : '';
+const totalDe = itens => (itens || []).reduce((s, i) => s + num(i.preco) * (Number(i.qtd) || 0), 0);
 const clone = o => JSON.parse(JSON.stringify(o));
 function toast(msg, erro) {
   const t = $('toast'); t.innerText = msg;
   t.className = 'fixed bottom-6 right-6 text-white px-6 py-3.5 rounded-xl shadow-2xl z-50 font-medium ' + (erro ? 'bg-red-600' : 'bg-emerald-600');
   setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+function getPecas() {
+  if (typeof Api !== 'undefined' && Api.cache && Api.cache.pecas && Api.cache.pecas.length) return Api.cache.pecas;
+  return ler('oficina_pecas', []);
+}
+function getMotos() {
+  if (typeof Api !== 'undefined' && Api.cache && Api.cache.motos && Api.cache.motos.length) return Api.cache.motos;
+  return ler('oficina_motos', []);
+}
+function getUsuarios() {
+  if (typeof Api !== 'undefined' && Api.cache && Api.cache.usuarios && Api.cache.usuarios.length) return Api.cache.usuarios;
+  return ler('oficina_usuarios', []);
+}
+
+function syncDados() {
+  if (typeof Api !== 'undefined' && Api.cache) {
+    if (Api.cache.pedidos) pedidos = Api.cache.pedidos;
+    if (Api.cache.vendas) vendas = Api.cache.vendas;
+  }
+  gravar('oficina_pedidos', pedidos);
+  gravar('oficina_vendas', vendas);
 }
 
 /* ===== Estado ===== */
@@ -49,8 +70,11 @@ function toggleSidebar() {
     $('setaSidebar').className = oculta ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left';
   } else { s.classList.toggle('-translate-x-full'); $('overlay').classList.toggle('hidden'); }
 }
-function sair() {
+async function sair() {
   if (!confirm('Deseja sair do sistema?')) return;
+  if (typeof Api !== 'undefined' && Api.logout) {
+    try { await Api.logout(); } catch (e) {}
+  }
   localStorage.removeItem(SESSAO_KEY);
   window.location.replace(LOGIN_URL);
 }
@@ -73,7 +97,6 @@ window.addEventListener('hashchange', () => {
 });
 
 /* ===== Formulário do pedido ===== */
-// CPF/CNPJ e número são opcionais no pedido, mas, se preenchidos, precisam ser válidos
 const CAMPOS_CLIENTE = [
   ['cDoc', v => v ? validarDocumento(v) : { ok: true, msg: '' }],
   ['cNumero', v => v ? validarTelefone(v) : { ok: true, msg: '' }]
@@ -82,7 +105,7 @@ const CAMPOS_CLIENTE = [
 function preencherVendedor() {
   const sessao = ler(SESSAO_KEY, null);
   const login = sessao && sessao.usuario ? String(sessao.usuario) : '';
-  const u = ler('oficina_usuarios', []).find(x => [x.email, x.nome, x.documento].some(c => c && String(c).toLowerCase() === login.toLowerCase()));
+  const u = getUsuarios().find(x => [x.email, x.nome, x.documento].some(c => c && String(c).toLowerCase() === login.toLowerCase()));
   if (u) { $('vNome').value = u.nome || ''; $('vCargo').value = u.cargo || ''; }
   else if (login === 'admin') { $('vNome').value = 'admin'; $('vCargo').value = 'Administrador'; }
   else { $('vNome').value = login; $('vCargo').value = ''; }
@@ -90,8 +113,11 @@ function preencherVendedor() {
 function preencherCliente() {
   carregarMotos();
   const nome = $('cNome').value.trim().toLowerCase();
-  const u = ler('oficina_usuarios', []).find(x => (x.nome || '').toLowerCase() === nome);
-  if (u) { if (!$('cNumero').value) $('cNumero').value = mascaraTelefone(u.telefone); if (!$('cDoc').value) $('cDoc').value = mascaraDocumento(u.documento); }
+  const u = getUsuarios().find(x => (x.nome || '').toLowerCase() === nome);
+  if (u) {
+    if (!$('cNumero').value) $('cNumero').value = mascaraTelefone(u.telefone || '');
+    if (!$('cDoc').value) $('cDoc').value = mascaraDocumento(u.documento || '');
+  }
 }
 function limparForm() {
   editId = null; itens = [];
@@ -105,7 +131,7 @@ function erroForm(msg) { const e = $('formErro'); e.innerText = msg; e.classList
 
 function renderBusca() {
   const box = $('resultados'), termo = $('busca').value.trim().toLowerCase();
-  const pecas = ler('oficina_pecas', []).filter(p => !termo || [pick(p,'codigo'), pick(p,'descricao'), pick(p,'marca')].some(c => c && String(c).toLowerCase().includes(termo))).slice(0, 8);
+  const pecas = getPecas().filter(p => !termo || [pick(p,'codigo'), pick(p,'descricao'), pick(p,'marca')].some(c => c && String(c).toLowerCase().includes(termo))).slice(0, 8);
   if (!pecas.length) { box.innerHTML = '<p class="p-4 text-sm text-slate-500 text-center">Nenhuma peça encontrada.</p>'; box.classList.remove('hidden'); return; }
   box.innerHTML = pecas.map(p => `
     <button type="button" onclick="adicionarItem('${esc(pid(p))}')" class="w-full text-left px-4 py-3 hover:bg-slate-800/60 border-b border-slate-800/60 last:border-0 flex items-center justify-between gap-3">
@@ -118,7 +144,7 @@ function renderBusca() {
 document.addEventListener('click', e => { if (!e.target.closest('#busca') && !e.target.closest('#resultados')) $('resultados').classList.add('hidden'); });
 
 function adicionarItem(id) {
-  const p = ler('oficina_pecas', []).find(x => pid(x) === id);
+  const p = getPecas().find(x => pid(x) === id);
   if (!p) return;
   const ex = itens.find(i => i.pecaId === id);
   if (ex) ex.qtd++;
@@ -137,7 +163,7 @@ function cardResumo(icone, cor, rotulo, valor, clique) {
 function atualizarContadores() { $('cntPedidos').innerText = pedidos.length; $('cntVendas').innerText = vendas.length; }
 
 function renderItens() {
-  const pecas = ler('oficina_pecas', []);
+  const pecas = getPecas();
   $('listaItens').innerHTML = itens.length ? itens.map((it, i) => {
     const pc = pecas.find(x => pid(x) === it.pecaId), disp = pc ? num(pick(pc, 'qtd')) : 0;
     const falta = it.qtd > disp, sub = num(it.preco) * it.qtd;
@@ -163,34 +189,58 @@ function renderItens() {
 
 function carregarMotos(sel) {
   const nome = semAcento($('cNome').value).trim().toLowerCase();
-  const motos = ler('oficina_motos', []).filter(m => semAcento(m.dono).trim().toLowerCase() === nome);
+  const motos = getMotos().filter(m => semAcento(m.dono).trim().toLowerCase() === nome);
   $('cMoto').innerHTML = '<option value="">Sem moto (venda balcão)</option>' +
     motos.map(m => `<option value="${esc(m.id)}">${esc(m.placa)} — ${esc(m.marca)} ${esc(m.modelo)}</option>`).join('');
   if (sel) $('cMoto').value = sel;
 }
 function motoSelecionada() {
   const id = $('cMoto').value;
-  const m = id ? ler('oficina_motos', []).find(x => x.id === id) : null;
+  const m = id ? getMotos().find(x => x.id === id) : null;
   return m ? { id: m.id, placa: m.placa, marca: m.marca, modelo: m.modelo } : null;
 }
 
-function salvarPedido() {
+async function salvarPedido() {
   const v = {nome:$('vNome').value.trim(), cargo:$('vCargo').value.trim()};
   const c = {nome:$('cNome').value.trim(), numero:$('cNumero').value.trim(), documento:$('cDoc').value.trim()};
   if (!v.nome || !c.nome) return erroForm('Informe o nome do vendedor e do cliente.');
   if (!validarLista(CAMPOS_CLIENTE)) return erroForm('Corrija os campos destacados em vermelho.');
   if (!itens.length) return erroForm('Adicione ao menos um item ao pedido.');
-  if (editId) {
-    const p = pedidos.find(x => x.id === editId);
-    Object.assign(p, {vendedor:v, cliente:c, moto:motoSelecionada(), itens:clone(itens)});
-    toast('Pedido #' + fmtNum(p.numero) + ' alterado.');
-  } else {
-    const numero = pedidos.reduce((m, p) => Math.max(m, p.numero), 0) + 1;
-    pedidos.push({id:String(Date.now()), numero, data:new Date().toISOString(), vendedor:v, cliente:c, moto:motoSelecionada(), itens:clone(itens), status:'Em Análise'});
-    toast('Pedido #' + fmtNum(numero) + ' registrado para análise.');
+
+  const payload = {
+    vendedor: v,
+    cliente: c,
+    moto: motoSelecionada(),
+    itens: itens.map(i => ({ pecaId: i.pecaId, qtd: i.qtd }))
+  };
+
+  try {
+    if (typeof Api !== 'undefined') {
+      if (editId) {
+        const p = await Api.editarPedido(editId, payload);
+        toast('Pedido #' + fmtNum(p.numero) + ' alterado.');
+      } else {
+        const p = await Api.criarPedido(payload);
+        toast('Pedido #' + fmtNum(p.numero) + ' registrado para análise.');
+      }
+      syncDados();
+    } else {
+      if (editId) {
+        const p = pedidos.find(x => x.id === editId);
+        Object.assign(p, {vendedor:v, cliente:c, moto:motoSelecionada(), itens:clone(itens)});
+        toast('Pedido #' + fmtNum(p.numero) + ' alterado.');
+      } else {
+        const numero = pedidos.reduce((m, p) => Math.max(m, p.numero), 0) + 1;
+        pedidos.push({id:String(Date.now()), numero, data:new Date().toISOString(), vendedor:v, cliente:c, moto:motoSelecionada(), itens:clone(itens), status:'Em Análise'});
+        toast('Pedido #' + fmtNum(numero) + ' registrado para análise.');
+      }
+      gravar('oficina_pedidos', pedidos);
+    }
+    limparForm();
+    mostrarAba('pedidos');
+  } catch (err) {
+    erroForm(err.message || 'Erro ao salvar pedido.');
   }
-  gravar('oficina_pedidos', pedidos);
-  limparForm(); mostrarAba('pedidos');
 }
 
 /* ===== Lista de pedidos ===== */
@@ -222,7 +272,7 @@ function renderPedidos() {
       .map(([s, ic]) => cardResumo(ic, STATUS_COR[s], s, cont(s), `filtrarStatus('${s}')`)).join('');
   const lista = pedidos.filter(p => !f || p.status === f).sort((a, b) => b.numero - a.numero);
   $('listaPedidos').innerHTML = lista.length ? lista.map(p => {
-    const t = totalDe(p.itens), qt = p.itens.reduce((s, i) => s + i.qtd, 0);
+    const t = totalDe(p.itens), qt = (p.itens || []).reduce((s, i) => s + i.qtd, 0);
     return `<div class="pedido-card space-y-3" style="border-left-color:${STATUS_COR[p.status]}">
       <div class="flex items-center justify-between gap-3 flex-wrap">
         <div><span class="font-bold">Pedido #${fmtNum(p.numero)}</span><span class="text-xs text-slate-400 ml-2">${fmtData(p.data)}</span></div>
@@ -233,7 +283,7 @@ function renderPedidos() {
         <p><i class="fa-solid fa-user text-slate-500 mr-2"></i>${esc(p.cliente.nome)} ${p.cliente.documento ? '· ' + esc(p.cliente.documento) : ''}${p.moto ? ' · <i class="fa-solid fa-motorcycle text-slate-500"></i> ' + esc(p.moto.placa) : ''}</p>
         <p><i class="fa-solid fa-id-badge text-slate-500 mr-2"></i>${esc(p.vendedor.nome)}${p.vendedor.cargo ? ' (' + esc(p.vendedor.cargo) + ')' : ''}</p>
       </div>
-      <p class="text-xs text-slate-400">${p.itens.map(i => esc(i.descricao) + ' x' + i.qtd).join(' · ')}</p>
+      <p class="text-xs text-slate-400">${(p.itens || []).map(i => esc(i.descricao) + ' x' + i.qtd).join(' · ')}</p>
       <div class="flex items-center justify-between gap-3 flex-wrap pt-3 border-t border-slate-800">
         <span class="text-sm text-slate-400">${qt} un.${t > 0 ? ' · <b class="text-lg text-slate-100">' + money(t) + '</b>' : ''}</span>
         <div class="flex gap-2 flex-wrap">${acoesPedido(p)}</div>
@@ -243,28 +293,43 @@ function renderPedidos() {
   atualizarContadores();
 }
 
-function acaoPedido(id, acao) {
+async function acaoPedido(id, acao) {
   const p = pedidos.find(x => x.id === id); if (!p) return;
   const n = '#' + fmtNum(p.numero);
   if (acao === 'alterar') {
-    editId = id; itens = clone(p.itens);
+    editId = id; itens = clone(p.itens || []);
     $('vNome').value = p.vendedor.nome; $('vCargo').value = p.vendedor.cargo;
-    $('cNome').value = p.cliente.nome; $('cNumero').value = mascaraTelefone(p.cliente.numero); $('cDoc').value = mascaraDocumento(p.cliente.documento);
+    $('cNome').value = p.cliente.nome; $('cNumero').value = mascaraTelefone(p.cliente.numero || ''); $('cDoc').value = mascaraDocumento(p.cliente.documento || '');
     limparErrosCampos($('aba-novo'));
     carregarMotos(p.moto ? p.moto.id : '');
     $('bannerTxt').innerText = 'Editando o pedido ' + n; $('bannerEdit').classList.remove('hidden');
     $('tabNovoTxt').innerText = 'Editar Pedido'; $('btnSalvar').innerText = 'Salvar alterações';
     renderItens(); mostrarAba('novo'); return;
   }
-  if (acao === 'pendencia') { p.status = 'Pendente'; toast('Pedido ' + n + ' colocado em pendência.'); }
-  else if (acao === 'aprovar') { p.status = 'Aprovado'; toast('Pedido ' + n + ' aprovado.'); }
-  else if (acao === 'cancelar') {
-    return abrirConfirm('Cancelar pedido ' + n, '<p>Deseja realmente cancelar este pedido? Essa ação não pode ser desfeita.</p>', 'Cancelar pedido', 'bg-red-600 hover:bg-red-700', () => {
-      p.status = 'Cancelado'; gravar('oficina_pedidos', pedidos); renderPedidos(); toast('Pedido ' + n + ' cancelado.');
+  if (acao === 'pendencia') {
+    try {
+      if (typeof Api !== 'undefined') await Api.statusPedido(id, 'Pendente');
+      else p.status = 'Pendente';
+      toast('Pedido ' + n + ' colocado em pendência.');
+    } catch (e) { toast(e.message, true); }
+  } else if (acao === 'aprovar') {
+    try {
+      if (typeof Api !== 'undefined') await Api.statusPedido(id, 'Aprovado');
+      else p.status = 'Aprovado';
+      toast('Pedido ' + n + ' aprovado.');
+    } catch (e) { toast(e.message, true); }
+  } else if (acao === 'cancelar') {
+    return abrirConfirm('Cancelar pedido ' + n, '<p>Deseja realmente cancelar este pedido? Essa ação não pode ser desfeita.</p>', 'Cancelar pedido', 'bg-red-600 hover:bg-red-700', async () => {
+      try {
+        if (typeof Api !== 'undefined') await Api.statusPedido(id, 'Cancelado');
+        else p.status = 'Cancelado';
+        syncDados(); renderPedidos(); toast('Pedido ' + n + ' cancelado.');
+      } catch (e) { toast(e.message, true); }
     });
-  }
-  else if (acao === 'vender') return abrirVenda(p);
-  gravar('oficina_pedidos', pedidos); renderPedidos();
+  } else if (acao === 'vender') return abrirVenda(p);
+
+  syncDados();
+  renderPedidos();
 }
 
 /* ===== Modal de confirmação ===== */
@@ -280,8 +345,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharConfir
 
 /* ===== Venda ===== */
 function verificarEstoque(p) {
-  const pecas = ler('oficina_pecas', []);
-  return p.itens.map(i => { const pc = pecas.find(x => pid(x) === i.pecaId); const disp = pc ? num(pick(pc,'qtd')) : 0; return Object.assign({}, i, {disp, ok: !!pc && disp >= i.qtd}); });
+  const pecas = getPecas();
+  return (p.itens || []).map(i => { const pc = pecas.find(x => pid(x) === i.pecaId); const disp = pc ? num(pick(pc,'qtd')) : 0; return Object.assign({}, i, {disp, ok: !!pc && disp >= i.qtd}); });
 }
 function abrirVenda(p) {
   const aprovado = p.status === 'Aprovado', linhas = verificarEstoque(p);
@@ -295,18 +360,29 @@ function abrirVenda(p) {
     <p class="pt-2">${tudoOk ? 'Confirma a realização da venda? O estoque será atualizado.' : 'A venda não pode ser realizada até que o problema acima seja resolvido.'}</p>`;
   abrirConfirm('Realizar venda - Pedido #' + fmtNum(p.numero), corpo, 'Confirmar venda', 'bg-[#E06666] hover:bg-[#c95252]', () => realizarVenda(p.id), !tudoOk);
 }
-function realizarVenda(id) {
+
+async function realizarVenda(id) {
   const p = pedidos.find(x => x.id === id), linhas = verificarEstoque(p);
   if (!p || p.status !== 'Aprovado' || !linhas.every(l => l.ok)) return toast('Não foi possível realizar a venda: verifique aprovação e estoque.', true);
-  const pecas = ler('oficina_pecas', []);
-  linhas.forEach(l => { const pc = pecas.find(x => pid(x) === l.pecaId); const k = keyOf(pc, 'qtd'); pc[k] = num(pc[k]) - l.qtd; });
-  gravar('oficina_pecas', pecas);
-  const numero = vendas.reduce((m, v) => Math.max(m, v.numero), 0) + 1;
-  vendas.push({id:String(Date.now()), numero, pedidoId:p.id, pedidoNumero:p.numero, data:new Date().toISOString(), vendedor:p.vendedor, cliente:p.cliente, moto:p.moto || null, itens:clone(p.itens), total:totalDe(p.itens), status:'Concluída'});
-  p.status = 'Faturado';
-  gravar('oficina_vendas', vendas); gravar('oficina_pedidos', pedidos);
-  toast('Venda #' + fmtNum(numero) + ' registrada e estoque atualizado.');
-  mostrarAba('vendas');
+  try {
+    if (typeof Api !== 'undefined') {
+      const v = await Api.vender(id);
+      syncDados();
+      toast('Venda #' + fmtNum(v.numero) + ' registrada e estoque atualizado.');
+    } else {
+      const pecas = getPecas();
+      linhas.forEach(l => { const pc = pecas.find(x => pid(x) === l.pecaId); const k = keyOf(pc, 'qtd'); pc[k] = num(pc[k]) - l.qtd; });
+      gravar('oficina_pecas', pecas);
+      const numero = vendas.reduce((m, v) => Math.max(m, v.numero), 0) + 1;
+      vendas.push({id:String(Date.now()), numero, pedidoId:p.id, pedidoNumero:p.numero, data:new Date().toISOString(), vendedor:p.vendedor, cliente:p.cliente, moto:p.moto || null, itens:clone(p.itens), total:totalDe(p.itens), status:'Concluída'});
+      p.status = 'Faturado';
+      gravar('oficina_vendas', vendas); gravar('oficina_pedidos', pedidos);
+      toast('Venda #' + fmtNum(numero) + ' registrada e estoque atualizado.');
+    }
+    mostrarAba('vendas');
+  } catch (e) {
+    toast(e.message || 'Erro ao realizar venda.', true);
+  }
 }
 
 /* ===== Lista de vendas e cancelamento ===== */
@@ -326,39 +402,422 @@ function renderVendas() {
         <p><i class="fa-solid fa-user text-slate-500 mr-2"></i>${esc(v.cliente.nome)}${v.moto ? ' · <i class="fa-solid fa-motorcycle text-slate-500"></i> ' + esc(v.moto.placa) : ''}</p>
         <p><i class="fa-solid fa-id-badge text-slate-500 mr-2"></i>${esc(v.vendedor.nome)}</p>
       </div>
-      <p class="text-xs text-slate-400">${v.itens.map(i => esc(i.descricao) + ' x' + i.qtd).join(' · ')}</p>
+      <p class="text-xs text-slate-400">${(v.itens || []).map(i => esc(i.descricao) + ' x' + i.qtd).join(' · ')}</p>
       <div class="flex items-center justify-between gap-3 flex-wrap pt-3 border-t border-slate-800">
-        <span class="text-sm text-slate-400">${v.itens.reduce((s, i) => s + i.qtd, 0)} un.${v.total > 0 ? ' · <b class="text-lg text-slate-100">' + money(v.total) + '</b>' : ''}</span>
+        <span class="text-sm text-slate-400">${(v.itens || []).reduce((s, i) => s + i.qtd, 0)} un.${v.total > 0 ? ' · <b class="text-lg text-slate-100">' + money(v.total) + '</b>' : ''}</span>
         ${v.status === 'Concluída' ? `<button type="button" onclick="pedirCancelarVenda('${v.id}')" class="bt bg-red-500/20 hover:bg-red-500/30 text-red-300"><i class="fa-solid fa-ban mr-1"></i>Cancelar venda</button>` : ''}
       </div>
     </div>`).join('') : vazio('fa-receipt', 'Nenhuma venda registrada.');
   atualizarContadores();
 }
+
 function pedirCancelarVenda(id) {
   const v = vendas.find(x => x.id === id); if (!v) return;
-  const un = v.itens.reduce((s, i) => s + i.qtd, 0);
+  const un = (v.itens || []).reduce((s, i) => s + i.qtd, 0);
   abrirConfirm('Cancelar venda #' + fmtNum(v.numero), `<p>Deseja realmente cancelar esta venda?</p><p class="text-slate-400">As ${un} unidade(s) serão devolvidas ao estoque e o pedido #${fmtNum(v.pedidoNumero)} será marcado como cancelado.</p>`, 'Confirmar cancelamento', 'bg-red-600 hover:bg-red-700', () => cancelarVenda(id));
 }
-function cancelarVenda(id) {
+
+async function cancelarVenda(id) {
   const v = vendas.find(x => x.id === id); if (!v || v.status !== 'Concluída') return;
-  const pecas = ler('oficina_pecas', []);
-  v.itens.forEach(i => { const pc = pecas.find(x => pid(x) === i.pecaId); if (pc) { const k = keyOf(pc, 'qtd'); pc[k] = num(pc[k]) + i.qtd; } });
-  gravar('oficina_pecas', pecas);
-  v.status = 'Cancelada'; v.dataCancelamento = new Date().toISOString();
-  const p = pedidos.find(x => x.id === v.pedidoId); if (p) p.status = 'Cancelado';
-  gravar('oficina_vendas', vendas); gravar('oficina_pedidos', pedidos);
-  renderVendas(); toast('Venda #' + fmtNum(v.numero) + ' cancelada. Peças devolvidas ao estoque.');
+  try {
+    if (typeof Api !== 'undefined') {
+      await Api.cancelarVenda(id);
+      syncDados();
+      toast('Venda #' + fmtNum(v.numero) + ' cancelada. Peças devolvidas ao estoque.');
+    } else {
+      const pecas = getPecas();
+      (v.itens || []).forEach(i => { const pc = pecas.find(x => pid(x) === i.pecaId); if (pc) { const k = keyOf(pc, 'qtd'); pc[k] = num(pc[k]) + i.qtd; } });
+      gravar('oficina_pecas', pecas);
+      v.status = 'Cancelada'; v.dataCancelamento = new Date().toISOString();
+      const p = pedidos.find(x => x.id === v.pedidoId); if (p) p.status = 'Cancelado';
+      gravar('oficina_vendas', vendas); gravar('oficina_pedidos', pedidos);
+      toast('Venda #' + fmtNum(v.numero) + ' cancelada. Peças devolvidas ao estoque.');
+    }
+    renderVendas();
+  } catch (e) {
+    toast(e.message || 'Erro ao cancelar venda.', true);
+  }
+}
+
+/* ================= RELATÓRIO DE VENDAS ================= */
+function abrirModalRelatorioVendas() {
+  const modal = $('modalRelatorioVendas');
+  if (!modal) return;
+
+  // Preenche opções de vendedores existentes
+  const selVend = $('relVenVendedor');
+  if (selVend) {
+    const vendedores = Array.from(new Set(vendas.map(v => v.vendedor && v.vendedor.nome).filter(Boolean)));
+    selVend.innerHTML = '<option value="">Todos os vendedores</option>' +
+      vendedores.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  }
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  if ($('relVenDataIni')) $('relVenDataIni').value = hoje.slice(0, 7) + '-01';
+  if ($('relVenDataFim')) $('relVenDataFim').value = hoje;
+
+  aoMudarPeriodoRelVendas();
+  atualizarPreviaRelVendas();
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function fecharModalRelatorioVendas() {
+  const modal = $('modalRelatorioVendas');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function aoMudarPeriodoRelVendas() {
+  const per = $('relVenPeriodo')?.value || 'mesAtual';
+  const box = $('relVenBoxDatas');
+  if (!box) return;
+  if (per === 'custom') {
+    box.classList.remove('hidden');
+    box.classList.add('grid');
+  } else {
+    box.classList.add('hidden');
+    box.classList.remove('grid');
+  }
+  atualizarPreviaRelVendas();
+}
+
+function obterIntervaloVendas(per) {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = agora.getMonth() + 1;
+  const pad = n => String(n).padStart(2, '0');
+  const hoje = agora.toISOString().slice(0, 10);
+
+  if (per === 'hoje') return { ini: hoje, fim: hoje, rotulo: `Hoje (${fmtData(agora.toISOString()).split(' ')[0]})` };
+  if (per === 'mesAtual') {
+    const ultimoDia = new Date(ano, mes, 0).getDate();
+    return { ini: `${ano}-${pad(mes)}-01`, fim: `${ano}-${pad(mes)}-${pad(ultimoDia)}`, rotulo: `Mês Atual (${pad(mes)}/${ano})` };
+  }
+  if (per === 'ultimos30') {
+    const d30 = new Date(); d30.setDate(d30.getDate() - 30);
+    return { ini: d30.toISOString().slice(0, 10), fim: hoje, rotulo: 'Últimos 30 Dias' };
+  }
+  if (per === 'anoAtual') return { ini: `${ano}-01-01`, fim: `${ano}-12-31`, rotulo: `Ano Atual (${ano})` };
+  if (per === 'custom') {
+    const ini = $('relVenDataIni')?.value || '';
+    const fim = $('relVenDataFim')?.value || '';
+    const fmt = d => d ? d.split('-').reverse().join('/') : '';
+    return { ini, fim, rotulo: `Personalizado (${fmt(ini)} a ${fmt(fim)})` };
+  }
+  return { ini: '', fim: '', rotulo: 'Todo o Histórico' };
+}
+
+function obterDadosRelatorioVendas() {
+  const visao = $('relVenTipo')?.value || 'clientes';
+  const per = $('relVenPeriodo')?.value || 'mesAtual';
+  const statusFiltro = $('relVenStatus')?.value || '';
+  const vendedorFiltro = $('relVenVendedor')?.value || '';
+
+  const { ini, fim, rotulo: rotuloPeriodo } = obterIntervaloVendas(per);
+
+  // Filtra as vendas
+  const vendasFiltradas = vendas.filter(v => {
+    const d = v.data ? v.data.slice(0, 10) : '';
+    if (ini && d < ini) return false;
+    if (fim && d > fim) return false;
+    if (statusFiltro && v.status !== statusFiltro) return false;
+    if (vendedorFiltro && v.vendedor && v.vendedor.nome !== vendedorFiltro) return false;
+    return true;
+  });
+
+  const faturamentoTotal = vendasFiltradas.filter(v => v.status === 'Concluída').reduce((s, v) => s + (Number(v.total) || 0), 0);
+  const totalVendasConcluidas = vendasFiltradas.filter(v => v.status === 'Concluída').length;
+  const totalItensVendidos = vendasFiltradas.filter(v => v.status === 'Concluída').reduce((s, v) => s + (v.itens || []).reduce((si, i) => si + (Number(i.qtd) || 0), 0), 0);
+  const ticketMedio = totalVendasConcluidas > 0 ? faturamentoTotal / totalVendasConcluidas : 0;
+
+  let resultado = [];
+
+  if (visao === 'clientes') {
+    // Agrupa por cliente
+    const mapaClientes = {};
+    vendasFiltradas.forEach(v => {
+      const nomeCliente = (v.cliente && v.cliente.nome) ? v.cliente.nome.trim() : 'Cliente Não Identificado';
+      const docCliente = (v.cliente && v.cliente.documento) ? v.cliente.documento : 'N/A';
+      const chave = nomeCliente.toLowerCase();
+
+      if (!mapaClientes[chave]) {
+        mapaClientes[chave] = {
+          nome: nomeCliente,
+          documento: docCliente,
+          compras: 0,
+          pecas: 0,
+          total: 0
+        };
+      }
+      mapaClientes[chave].compras += 1;
+      mapaClientes[chave].pecas += (v.itens || []).reduce((s, i) => s + (Number(i.qtd) || 0), 0);
+      if (v.status === 'Concluída') {
+        mapaClientes[chave].total += (Number(v.total) || 0);
+      }
+    });
+
+    resultado = Object.values(mapaClientes).map(c => ({
+      ...c,
+      ticketMedio: c.compras > 0 ? c.total / c.compras : 0
+    }));
+
+    // Ordena pelo maior valor gasto
+    resultado.sort((a, b) => b.total - a.total || b.compras - a.compras);
+  } else if (visao === 'itens') {
+    // Agrupa por item vendido
+    const mapaItens = {};
+    vendasFiltradas.filter(v => v.status === 'Concluída').forEach(v => {
+      (v.itens || []).forEach(it => {
+        const cod = (it.codigo || it.pecaId || 'SEM_COD').toUpperCase();
+        if (!mapaItens[cod]) {
+          mapaItens[cod] = {
+            codigo: cod,
+            descricao: it.descricao || 'Peça',
+            marca: it.marca || 'N/A',
+            qtd: 0,
+            faturamento: 0
+          };
+        }
+        const qtd = Number(it.qtd) || 0;
+        const preco = Number(it.preco) || 0;
+        mapaItens[cod].qtd += qtd;
+        mapaItens[cod].faturamento += (qtd * preco);
+      });
+    });
+
+    resultado = Object.values(mapaItens).map(it => ({
+      ...it,
+      precoMedio: it.qtd > 0 ? it.faturamento / it.qtd : 0
+    }));
+
+    // Ordena pela maior quantidade vendida e faturamento
+    resultado.sort((a, b) => b.qtd - a.qtd || b.faturamento - a.faturamento);
+  } else {
+    // Detalhamento Geral de Vendas
+    resultado = vendasFiltradas.slice().sort((a, b) => b.numero - a.numero).map(v => ({
+      numero: v.numero,
+      data: v.data,
+      cliente: v.cliente ? v.cliente.nome : 'Cliente',
+      vendedor: v.vendedor ? v.vendedor.nome : 'Vendedor',
+      qtdItens: (v.itens || []).reduce((s, i) => s + (Number(i.qtd) || 0), 0),
+      total: Number(v.total) || 0,
+      status: v.status
+    }));
+  }
+
+  return {
+    visao,
+    rotuloPeriodo,
+    statusFiltro,
+    vendedorFiltro,
+    vendasFiltradas,
+    faturamentoTotal,
+    totalVendasConcluidas,
+    totalItensVendidos,
+    ticketMedio,
+    resultado
+  };
+}
+
+function atualizarPreviaRelVendas() {
+  const dados = obterDadosRelatorioVendas();
+  const thead = $('relVenHeaderTabela');
+  const tbody = $('relVenTabelaPrevia');
+  const msgRodape = $('relVenMsgRodape');
+
+  if ($('relVenKpiTotal')) $('relVenKpiTotal').innerText = money(dados.faturamentoTotal);
+  if ($('relVenKpiQtdVendas')) $('relVenKpiQtdVendas').innerText = dados.totalVendasConcluidas;
+  if ($('relVenKpiQtdItens')) $('relVenKpiQtdItens').innerText = dados.totalItensVendidos;
+  if ($('relVenKpiTicketMedio')) $('relVenKpiTicketMedio').innerText = money(dados.ticketMedio);
+
+  if (msgRodape) msgRodape.innerText = `Registros apurados: ${dados.resultado.length} | Período: ${dados.rotuloPeriodo}`;
+
+  if (!thead || !tbody) return;
+
+  if (dados.visao === 'clientes') {
+    thead.innerHTML = `
+      <th class="p-3 text-center w-12">#</th>
+      <th class="p-3">Cliente</th>
+      <th class="p-3">CPF / Documento</th>
+      <th class="p-3 text-center">Nº de Compras</th>
+      <th class="p-3 text-center">Peças Compradas</th>
+      <th class="p-3 text-right">Total Gasto</th>
+      <th class="p-3 text-right">Ticket Médio</th>
+    `;
+    if (!dados.resultado.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-500">Nenhum cliente com compras no período selecionado.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = dados.resultado.map((c, i) => `
+      <tr class="hover:bg-slate-800/40 transition">
+        <td class="p-3 text-center font-bold text-[#E06666]">${i + 1}º</td>
+        <td class="p-3 font-semibold text-slate-100">${esc(c.nome)}</td>
+        <td class="p-3 font-mono text-slate-400">${esc(c.documento)}</td>
+        <td class="p-3 text-center font-medium text-slate-300">${c.compras}</td>
+        <td class="p-3 text-center font-medium text-amber-400">${c.pecas}</td>
+        <td class="p-3 text-right font-bold text-emerald-400">${money(c.total)}</td>
+        <td class="p-3 text-right text-slate-300">${money(c.ticketMedio)}</td>
+      </tr>
+    `).join('');
+  } else if (dados.visao === 'itens') {
+    thead.innerHTML = `
+      <th class="p-3 text-center w-12">#</th>
+      <th class="p-3">Código</th>
+      <th class="p-3">Descrição da Peça</th>
+      <th class="p-3">Marca</th>
+      <th class="p-3 text-center">Qtd Vendida</th>
+      <th class="p-3 text-right">Preço Médio</th>
+      <th class="p-3 text-right">Faturamento Total</th>
+    `;
+    if (!dados.resultado.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-500">Nenhum item vendido no período selecionado.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = dados.resultado.map((it, i) => `
+      <tr class="hover:bg-slate-800/40 transition">
+        <td class="p-3 text-center font-bold text-[#E06666]">${i + 1}º</td>
+        <td class="p-3 font-mono font-bold text-[#E06666]">${esc(it.codigo)}</td>
+        <td class="p-3 font-semibold text-slate-100">${esc(it.descricao)}</td>
+        <td class="p-3 text-slate-400">${esc(it.marca)}</td>
+        <td class="p-3 text-center font-bold text-amber-400">${it.qtd}</td>
+        <td class="p-3 text-right text-slate-300">${money(it.precoMedio)}</td>
+        <td class="p-3 text-right font-bold text-emerald-400">${money(it.faturamento)}</td>
+      </tr>
+    `).join('');
+  } else {
+    thead.innerHTML = `
+      <th class="p-3">Nº Venda</th>
+      <th class="p-3">Data/Hora</th>
+      <th class="p-3">Cliente</th>
+      <th class="p-3">Vendedor</th>
+      <th class="p-3 text-center">Qtd Peças</th>
+      <th class="p-3 text-right">Valor Total</th>
+      <th class="p-3 text-center">Status</th>
+    `;
+    if (!dados.resultado.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-500">Nenhuma venda encontrada para os filtros selecionados.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = dados.resultado.map(v => {
+      const corStatus = v.status === 'Concluída' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400';
+      return `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="p-3 font-mono font-bold text-[#E06666]">#${fmtNum(v.numero)}</td>
+          <td class="p-3 text-slate-400">${fmtData(v.data)}</td>
+          <td class="p-3 font-medium text-slate-100">${esc(v.cliente)}</td>
+          <td class="p-3 text-slate-300">${esc(v.vendedor)}</td>
+          <td class="p-3 text-center text-amber-400 font-semibold">${v.qtdItens}</td>
+          <td class="p-3 text-right font-bold text-emerald-400">${money(v.total)}</td>
+          <td class="p-3 text-center"><span class="${corStatus} px-2.5 py-0.5 rounded-full text-xs font-medium">${esc(v.status)}</span></td>
+        </tr>`;
+    }).join('');
+  }
+}
+
+async function gerarPdfVendas() {
+  const dados = obterDadosRelatorioVendas();
+
+  const titulos = {
+    clientes: 'Relatório de Clientes que Mais Compraram',
+    itens: 'Relatório de Itens e Peças Mais Vendidas',
+    geral: 'Relatório Detalhado de Vendas'
+  };
+
+  const subtitulos = {
+    clientes: 'Ranking decrescente de clientes por volume financeiro e compras realizadas',
+    itens: 'Ranking de peças com maior saída de estoque e faturamento no período',
+    geral: 'Demonstrativo completo de vendas faturadas e canceladas na oficina'
+  };
+
+  const filtrosAplicados = [
+    `Visão: ${titulos[dados.visao]}`,
+    `Período: ${dados.rotuloPeriodo}`,
+    `Status: ${dados.statusFiltro || 'Todas'}`,
+    dados.vendedorFiltro ? `Vendedor: ${dados.vendedorFiltro}` : null
+  ].filter(Boolean);
+
+  const kpis = [
+    { rotulo: 'Faturamento Total', valor: money(dados.faturamentoTotal) },
+    { rotulo: 'Vendas Concluídas', valor: dados.totalVendasConcluidas },
+    { rotulo: 'Peças Vendidas', valor: dados.totalItensVendidos },
+    { rotulo: 'Ticket Médio', valor: money(dados.ticketMedio) }
+  ];
+
+  let colunas = [];
+  let linhas = [];
+
+  if (dados.visao === 'clientes') {
+    colunas = ['#', 'Cliente', 'CPF / Documento', 'Nº Compras', 'Peças Compradas', 'Total Gasto', 'Ticket Médio'];
+    linhas = dados.resultado.map((c, i) => [
+      `${i + 1}º`,
+      c.nome,
+      c.documento,
+      String(c.compras),
+      String(c.pecas),
+      money(c.total),
+      money(c.ticketMedio)
+    ]);
+  } else if (dados.visao === 'itens') {
+    colunas = ['#', 'Código', 'Descrição da Peça', 'Marca', 'Qtd Vendida', 'Preço Médio', 'Faturamento Total'];
+    linhas = dados.resultado.map((it, i) => [
+      `${i + 1}º`,
+      it.codigo,
+      it.descricao,
+      it.marca,
+      String(it.qtd),
+      money(it.precoMedio),
+      money(it.faturamento)
+    ]);
+  } else {
+    colunas = ['Nº Venda', 'Data/Hora', 'Cliente', 'Vendedor', 'Qtd Peças', 'Valor Total', 'Status'];
+    linhas = dados.resultado.map(v => [
+      `#${fmtNum(v.numero)}`,
+      fmtData(v.data),
+      v.cliente,
+      v.vendedor,
+      String(v.qtdItens),
+      money(v.total),
+      v.status
+    ]);
+  }
+
+  if (window.RelatoriosPdf) {
+    await window.RelatoriosPdf.exportarRelatorioPDF({
+      titulo: titulos[dados.visao],
+      subtitulo: subtitulos[dados.visao],
+      filtros: filtrosAplicados,
+      kpis,
+      colunas,
+      linhas,
+      nomeArquivo: `relatorio-vendas-${dados.visao}-motorpoint`,
+      orientacao: dados.visao === 'geral' ? 'portrait' : 'landscape'
+    });
+  }
 }
 
 /* ===== Inicialização ===== */
-document.addEventListener('DOMContentLoaded', () => {
-  $('listaClientes').innerHTML = ler('oficina_usuarios', []).map(u => `<option value="${esc(u.nome)}">`).join('');
+document.addEventListener('DOMContentLoaded', async () => {
+  $('listaClientes').innerHTML = getUsuarios().map(u => `<option value="${esc(u.nome)}">`).join('');
   if (ler('oficina_sidebar_oculta', false) && window.innerWidth >= 1024) { $('sidebar').classList.add('collapsed'); $('setaSidebar').className = 'fa-solid fa-angles-right'; }
   aplicarMascara('cDoc', 'documento'); aplicarMascara('cNumero', 'telefone');
   ligarValidacaoCampos(CAMPOS_CLIENTE);
   carregarMotos();
   $('cNome').addEventListener('input', () => carregarMotos($('cMoto').value));
   $('busca').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('#resultados button'); if (b) b.click(); } });
+  
+  if (typeof Api !== 'undefined' && Api.carregar) {
+    try {
+      await Api.carregar('pedidos', 'vendas', 'pecas', 'motos', 'usuarios');
+      syncDados();
+      $('listaClientes').innerHTML = getUsuarios().map(u => `<option value="${esc(u.nome)}">`).join('');
+    } catch (e) {
+      console.warn('Servidor offline:', e);
+    }
+  }
+
   atualizarContadores();
   preencherVendedor(); renderItens();
   const h = location.hash.slice(1);

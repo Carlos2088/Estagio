@@ -315,3 +315,176 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });
 });
+
+
+/* ================= Relatório de Agendamentos ================= */
+function abrirModalRelatorioAgendamentos() {
+    const modal = document.getElementById('modalRelatorioAgendamentos');
+    if (!modal) return;
+    
+    const selPeriodo = document.getElementById('relAgPeriodo');
+    if (selPeriodo) selPeriodo.value = 'diaSelecionado';
+    
+    const hoje = chaveData(new Date());
+    const dataIni = document.getElementById('relAgDataIni');
+    const dataFim = document.getElementById('relAgDataFim');
+    if (dataIni) dataIni.value = hoje;
+    if (dataFim) dataFim.value = hoje;
+    
+    aoMudarPeriodoRelAg();
+    atualizarPreviaRelAg();
+    
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function fecharModalRelatorioAgendamentos() {
+    const modal = document.getElementById('modalRelatorioAgendamentos');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function aoMudarPeriodoRelAg() {
+    const periodo = document.getElementById('relAgPeriodo').value;
+    const boxDatas = document.getElementById('relAgBoxDatas');
+    if (!boxDatas) return;
+    
+    if (periodo === 'custom') {
+        boxDatas.classList.remove('hidden');
+        boxDatas.classList.add('grid');
+    } else {
+        boxDatas.classList.add('hidden');
+        boxDatas.classList.remove('grid');
+    }
+    atualizarPreviaRelAg();
+}
+
+function obterAgendamentosFiltrados() {
+    const periodo = document.getElementById('relAgPeriodo')?.value || 'diaSelecionado';
+    const status = document.getElementById('relAgStatus')?.value || '';
+    const busca = (document.getElementById('relAgBusca')?.value || '').trim().toLowerCase();
+    const dataIni = document.getElementById('relAgDataIni')?.value || '';
+    const dataFim = document.getElementById('relAgDataFim')?.value || '';
+
+    const hoje = chaveData(new Date());
+    const ano = mesVisivel.getFullYear();
+    const mes = String(mesVisivel.getMonth() + 1).padStart(2, '0');
+    const prefixoMes = `${ano}-${mes}`;
+
+    return agendamentos.filter(ag => {
+        if (periodo === 'diaSelecionado' && ag.data !== diaSelecionado) return false;
+        if (periodo === 'hoje' && ag.data !== hoje) return false;
+        if (periodo === 'mes' && !ag.data.startsWith(prefixoMes)) return false;
+        if (periodo === 'custom') {
+            if (dataIni && ag.data < dataIni) return false;
+            if (dataFim && ag.data > dataFim) return false;
+        }
+
+        if (status && ag.status !== status) return false;
+
+        if (busca) {
+            const cliente = (ag.cliente || '').toLowerCase();
+            const servico = (ag.servico || '').toLowerCase();
+            if (!cliente.includes(busca) && !servico.includes(busca)) return false;
+        }
+
+        return true;
+    }).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+}
+
+function atualizarPreviaRelAg() {
+    const filtrados = obterAgendamentosFiltrados();
+    const tbody = document.getElementById('relAgTabelaPrevia');
+    const msgRodape = document.getElementById('relAgMsgRodape');
+
+    const total = filtrados.length;
+    const agendados = filtrados.filter(a => a.status === 'Agendado').length;
+    const andamento = filtrados.filter(a => a.status === 'Em Andamento').length;
+    const concluidos = filtrados.filter(a => a.status === 'Concluído').length;
+
+    const elTotal = document.getElementById('relAgKpiTotal');
+    const elAg = document.getElementById('relAgKpiAgendados');
+    const elAnd = document.getElementById('relAgKpiAndamento');
+    const elConc = document.getElementById('relAgKpiConcluidos');
+
+    if (elTotal) elTotal.innerText = total;
+    if (elAg) elAg.innerText = agendados;
+    if (elAnd) elAnd.innerText = andamento;
+    if (elConc) elConc.innerText = concluidos;
+
+    if (msgRodape) msgRodape.innerText = `Total de registros encontrados: ${total}`;
+
+    if (!tbody) return;
+
+    if (!filtrados.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-500">Nenhum agendamento encontrado para os filtros selecionados.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = filtrados.map(a => `
+        <tr class="hover:bg-slate-800/40 transition">
+            <td class="p-3 font-medium text-slate-300">${formatarData(a.data)}</td>
+            <td class="p-3 font-mono font-bold text-[#e06666]">${esc(a.hora)}</td>
+            <td class="p-3 text-slate-200 font-medium">${esc(a.cliente || 'Não informado')}</td>
+            <td class="p-3 text-slate-300">${esc(a.servico)}</td>
+            <td class="p-3 text-center">
+                <span class="text-xs px-2.5 py-0.5 rounded-full ${STATUS[a.status] || 'bg-slate-800 text-slate-300'}">${esc(a.status)}</span>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function gerarPdfAgendamentos() {
+    const filtrados = obterAgendamentosFiltrados();
+    const periodo = document.getElementById('relAgPeriodo')?.value;
+    const status = document.getElementById('relAgStatus')?.value;
+    const busca = document.getElementById('relAgBusca')?.value;
+
+    const rotulosPeriodo = {
+        diaSelecionado: `Dia Selecionado (${formatarData(diaSelecionado)})`,
+        hoje: `Hoje (${formatarData(chaveData(new Date()))})`,
+        mes: `Mês Atual (${mesVisivel.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })})`,
+        todos: 'Todos os Registros',
+        custom: `De ${formatarData(document.getElementById('relAgDataIni')?.value || '')} até ${formatarData(document.getElementById('relAgDataFim')?.value || '')}`
+    };
+
+    const filtrosAplicados = [
+        `Período: ${rotulosPeriodo[periodo] || periodo}`,
+        `Status: ${status || 'Todos'}`,
+        busca ? `Busca: "${busca}"` : null
+    ].filter(Boolean);
+
+    const total = filtrados.length;
+    const agendados = filtrados.filter(a => a.status === 'Agendado').length;
+    const andamento = filtrados.filter(a => a.status === 'Em Andamento').length;
+    const concluidos = filtrados.filter(a => a.status === 'Concluído').length;
+
+    const kpis = [
+        { rotulo: 'Total de Serviços / Motos', valor: total },
+        { rotulo: 'Agendados', valor: agendados },
+        { rotulo: 'Em Andamento', valor: andamento },
+        { rotulo: 'Concluídos', valor: concluidos }
+    ];
+
+    const colunas = ['Data', 'Horário', 'Cliente', 'Serviço / Moto', 'Status'];
+    const linhas = filtrados.map(a => [
+        formatarData(a.data),
+        a.hora || '',
+        a.cliente || 'Não informado',
+        a.servico || '',
+        a.status || 'Agendado'
+    ]);
+
+    if (window.RelatoriosPdf) {
+        await window.RelatoriosPdf.exportarRelatorioPDF({
+            titulo: 'Relatório de Agendamentos e Serviços',
+            subtitulo: 'Acompanhamento de atendimentos e manutenções de motos na oficina',
+            filtros: filtrosAplicados,
+            kpis,
+            colunas,
+            linhas,
+            nomeArquivo: 'relatorio-agendamentos-motorpoint'
+        });
+    }
+}

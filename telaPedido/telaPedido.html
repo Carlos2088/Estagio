@@ -135,11 +135,124 @@
     <!-- VENDAS -->
     <section id="aba-vendas" class="hidden space-y-4">
       <div id="resumoVendas" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
-      <h3 class="text-lg font-bold">Vendas</h3>
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <h3 class="text-lg font-bold">Vendas Realizadas</h3>
+        <button type="button" onclick="abrirModalRelatorioVendas()" class="bg-[#E06666] hover:bg-[#c95252] text-white px-4 py-2 rounded-xl font-semibold text-xs transition flex items-center space-x-2 shadow-md">
+          <i class="fa-solid fa-file-pdf"></i><span>Relatório de Vendas</span>
+        </button>
+      </div>
       <div id="listaVendas" class="space-y-3"></div>
     </section>
   </div>
 </main>
+
+
+<!-- MODAL RELATÓRIO DE VENDAS -->
+<div id="modalRelatorioVendas" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md items-center justify-center p-4 z-50">
+  <div class="bg-[#1C2541] border border-slate-800 rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-[#0B132B]/60">
+      <div>
+        <h3 class="text-lg font-bold text-slate-100 flex items-center space-x-2">
+          <i class="fa-solid fa-file-invoice-dollar text-[#E06666]"></i>
+          <span>Relatório de Vendas e Faturamento</span>
+        </h3>
+        <p class="text-xs text-slate-400 mt-1">Ranking de clientes que mais compraram, produtos mais vendidos ou detalhamento geral.</p>
+      </div>
+      <button type="button" onclick="fecharModalRelatorioVendas()" class="text-slate-400 hover:text-white transition text-xl"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- Filtros do Relatório -->
+    <div class="p-5 bg-[#0B132B]/80 border-b border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+      <div>
+        <label class="block text-slate-400 font-semibold mb-1">Visão do Relatório</label>
+        <select id="relVenTipo" onchange="atualizarPreviaRelVendas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+          <option value="clientes">Clientes que Mais Compraram</option>
+          <option value="itens">Itens / Peças Mais Vendidas</option>
+          <option value="geral">Detalhamento Geral de Vendas</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-slate-400 font-semibold mb-1">Período</label>
+        <select id="relVenPeriodo" onchange="aoMudarPeriodoRelVendas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+          <option value="mesAtual">Mês Atual</option>
+          <option value="ultimos30">Últimos 30 Dias</option>
+          <option value="hoje">Hoje</option>
+          <option value="anoAtual">Ano Atual</option>
+          <option value="todos">Todo o Histórico</option>
+          <option value="custom">Personalizado (De/Até)</option>
+        </select>
+      </div>
+      <div id="relVenBoxDatas" class="hidden sm:col-span-2 grid-cols-2 gap-2">
+        <div>
+          <label class="block text-slate-400 font-semibold mb-1">De</label>
+          <input type="date" id="relVenDataIni" onchange="atualizarPreviaRelVendas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+        </div>
+        <div>
+          <label class="block text-slate-400 font-semibold mb-1">Até</label>
+          <input type="date" id="relVenDataFim" onchange="atualizarPreviaRelVendas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+        </div>
+      </div>
+      <div>
+        <label class="block text-slate-400 font-semibold mb-1">Status da Venda</label>
+        <select id="relVenStatus" onchange="atualizarPreviaRelVendas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+          <option value="Concluída">Apenas Concluídas</option>
+          <option value="Cancelada">Canceladas</option>
+          <option value="">Todas (Concluídas e Canceladas)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-slate-400 font-semibold mb-1">Vendedor</label>
+        <select id="relVenVendedor" onchange="atualizarPreviaRelVendas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+          <option value="">Todos os vendedores</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- KPIs de Resumo -->
+    <div class="px-6 py-4 bg-[#1C2541]/90 border-b border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+        <p class="text-[10px] text-emerald-400 uppercase font-semibold">Faturamento Total</p>
+        <p class="text-xl font-bold text-emerald-400 mt-0.5" id="relVenKpiTotal">R$ 0,00</p>
+      </div>
+      <div class="p-3 rounded-xl bg-[#0B132B] border border-slate-800">
+        <p class="text-[10px] text-slate-400 uppercase font-semibold">Total de Vendas</p>
+        <p class="text-xl font-bold text-slate-100 mt-0.5" id="relVenKpiQtdVendas">0</p>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+        <p class="text-[10px] text-amber-400 uppercase font-semibold">Peças Vendidas</p>
+        <p class="text-xl font-bold text-amber-400 mt-0.5" id="relVenKpiQtdItens">0</p>
+      </div>
+      <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20">
+        <p class="text-[10px] text-sky-400 uppercase font-semibold">Ticket Médio</p>
+        <p class="text-xl font-bold text-sky-400 mt-0.5" id="relVenKpiTicketMedio">R$ 0,00</p>
+      </div>
+    </div>
+
+    <!-- Tabela de Prévia -->
+    <div class="flex-1 overflow-y-auto p-6">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr id="relVenHeaderTabela" class="bg-[#0B132B] border-b border-slate-700 text-slate-400 uppercase font-semibold">
+          </tr>
+        </thead>
+        <tbody id="relVenTabelaPrevia" class="divide-y divide-slate-800 text-slate-200">
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Rodapé do Modal -->
+    <div class="p-4 border-t border-slate-800 bg-[#0B132B] flex justify-between items-center flex-wrap gap-2">
+      <span class="text-xs text-slate-400" id="relVenMsgRodape">Carregando dados...</span>
+      <div class="flex space-x-2">
+        <button type="button" onclick="fecharModalRelatorioVendas()" class="px-4 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 text-xs font-medium transition">Fechar</button>
+        <button type="button" onclick="gerarPdfVendas()" class="px-5 py-2.5 rounded-xl bg-[#E06666] hover:bg-[#c95252] text-white text-xs font-bold transition shadow-lg flex items-center space-x-2">
+          <i class="fa-solid fa-file-pdf"></i>
+          <span>Gerar PDF Formatado</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL CONFIRMAÇÃO -->
 <div id="cfModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md items-center justify-center p-4 z-50">
@@ -158,8 +271,11 @@
 
 <div id="toast" class="hidden fixed bottom-6 right-6 bg-emerald-600 text-white px-6 py-3.5 rounded-xl shadow-2xl z-50 font-medium"></div>
 
-<script src="../Validacoes/validacoesCu.js"></script>
-<script src="../FrontApi/Api.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="../FrontApi/RelatoriosPdf.js"></script>
+    <script src="../Validacoes/validacoesCu.js"></script>
+    <script src="../FrontApi/Api.js"></script>
     <script src="pedido.js"></script>
 </body>
 </html>

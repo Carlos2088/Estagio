@@ -76,7 +76,125 @@
         </div>
     </main>
 
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="../../FrontApi/RelatoriosPdf.js"></script>
     <script src="../../FrontApi/Api.js"></script>
     <script src="csPeca.js"></script>
+
+    <!-- MODAL RELATÓRIO DE PEÇAS & BAIXAS -->
+    <div id="modalRelatorioPecas" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+        <div class="w-full max-w-5xl bg-[#1C2541] border border-slate-800 rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-6 border-b border-slate-800 flex justify-between items-center bg-[#0B132B]/60">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-100 flex items-center space-x-2">
+                        <i class="fa-solid fa-chart-line text-[#E06666]"></i>
+                        <span>Relatório de Peças e Baixas de Estoque</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-1">Consulte as peças com maiores baixas no mês, saídas por vendas ou inventário geral.</p>
+                </div>
+                <button type="button" onclick="fecharModalRelatorioPecas()" class="text-slate-400 hover:text-white transition text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Filtros do Relatório -->
+            <div class="p-5 bg-[#0B132B]/80 border-b border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Tipo de Relatório</label>
+                    <select id="relPecaTipo" onchange="atualizarPreviaRelPecas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                        <option value="baixas">Mais Baixas no Mês / Período (Mais saídas)</option>
+                        <option value="posicao">Posição Geral do Estoque e Valor</option>
+                        <option value="critico">Estoque Crítico (Baixo ou Zerado)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Período de Baixas</label>
+                    <select id="relPecaPeriodo" onchange="aoMudarPeriodoRelPecas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                        <option value="mesAtual">Mês Atual</option>
+                        <option value="mesAnterior">Mês Anterior</option>
+                        <option value="ultimos3">Últimos 3 Meses</option>
+                        <option value="anoAtual">Ano Atual</option>
+                        <option value="todos">Todo o Histórico</option>
+                        <option value="custom">Personalizado (De/Até)</option>
+                    </select>
+                </div>
+                <div id="relPecaBoxDatas" class="hidden sm:col-span-2 grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-400 font-semibold mb-1">De</label>
+                        <input type="date" id="relPecaDataIni" onchange="atualizarPreviaRelPecas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 font-semibold mb-1">Até</label>
+                        <input type="date" id="relPecaDataFim" onchange="atualizarPreviaRelPecas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Status de Estoque</label>
+                    <select id="relPecaStatusEstoque" onchange="atualizarPreviaRelPecas()" class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                        <option value="">Todos os status</option>
+                        <option value="Normal">Normal (> 5 un)</option>
+                        <option value="Baixo">Estoque Baixo (1 a 5 un)</option>
+                        <option value="Sem estoque">Sem Estoque (0 un)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Buscar Peça / Marca</label>
+                    <input type="text" id="relPecaBusca" oninput="atualizarPreviaRelPecas()" placeholder="Código, descrição ou marca..." class="w-full p-2.5 rounded-xl bg-[#1C2541] border border-slate-700 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+            </div>
+
+            <!-- KPIs / Resumo Rápido -->
+            <div class="px-6 py-4 bg-[#1C2541]/90 border-b border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                <div class="p-3 rounded-xl bg-[#0B132B] border border-slate-800">
+                    <p class="text-[10px] text-slate-400 uppercase font-semibold">Peças Listadas</p>
+                    <p class="text-xl font-bold text-slate-100 mt-0.5" id="relPecaKpiTotal">0</p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <p class="text-[10px] text-amber-400 uppercase font-semibold">Unidades Baixadas</p>
+                    <p class="text-xl font-bold text-amber-400 mt-0.5" id="relPecaKpiBaixas">0</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <p class="text-[10px] text-emerald-400 uppercase font-semibold">Valor Movimentado</p>
+                    <p class="text-xl font-bold text-emerald-400 mt-0.5" id="relPecaKpiValor">R$ 0,00</p>
+                </div>
+                <div class="p-3 rounded-xl bg-red-500/10 border border-red-500/20">
+                    <p class="text-[10px] text-red-400 uppercase font-semibold">Estoque Crítico / Zerado</p>
+                    <p class="text-xl font-bold text-red-400 mt-0.5" id="relPecaKpiCriticas">0</p>
+                </div>
+            </div>
+
+            <!-- Tabela de Prévia -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-[#0B132B] border-b border-slate-700 text-slate-400 uppercase font-semibold">
+                            <th class="p-3">Código</th>
+                            <th class="p-3">Descrição</th>
+                            <th class="p-3">Marca</th>
+                            <th class="p-3 text-center">Baixas no Mês</th>
+                            <th class="p-3 text-center">Estoque Atual</th>
+                            <th class="p-3 text-right">Preço Un.</th>
+                            <th class="p-3 text-right">Total Baixado</th>
+                            <th class="p-3 text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="relPecaTabelaPrevia" class="divide-y divide-slate-800 text-slate-200">
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Rodapé do Modal -->
+            <div class="p-4 border-t border-slate-800 bg-[#0B132B] flex justify-between items-center flex-wrap gap-2">
+                <span class="text-xs text-slate-400" id="relPecaMsgRodape">Peças encontradas: 0</span>
+                <div class="flex space-x-2">
+                    <button type="button" onclick="fecharModalRelatorioPecas()" class="px-4 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 text-xs font-medium transition">Fechar</button>
+                    <button type="button" onclick="gerarPdfPecas()" class="px-5 py-2.5 rounded-xl bg-[#E06666] hover:bg-[#c95252] text-white text-xs font-bold transition shadow-lg flex items-center space-x-2">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span>Gerar PDF Formatado</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>
