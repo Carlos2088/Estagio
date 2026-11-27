@@ -18,6 +18,38 @@ function saveUsuarios(usuarios) {
     localStorage.setItem('oficina_usuarios', JSON.stringify(usuarios));
 }
 
+function isPerfilCliente() {
+    const nivel = document.getElementById('nivelPermissao')?.value || '';
+    const cargo = document.getElementById('cargo')?.value || '';
+    return nivel === 'Cliente' || (cargo === 'Cliente' && !nivel);
+}
+
+function atualizarVisibilidadeSenha() {
+    const container = document.getElementById('campoSenhaContainer');
+    const senhaInput = document.getElementById('senha');
+    if (!container || !senhaInput) return;
+
+    const ehCliente = document.getElementById('nivelPermissao')?.value === 'Cliente';
+    container.classList.toggle('hidden', ehCliente);
+    container.style.display = ehCliente ? 'none' : '';
+    senhaInput.required = !ehCliente;
+
+    if (ehCliente) {
+        senhaInput.value = '';
+        if (typeof mostrarErroCampo === 'function') {
+            mostrarErroCampo(senhaInput, '');
+        }
+        senhaInput.dispatchEvent(new Event('input'));
+    }
+}
+
+function gerarSenhaInternaCliente() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return 'Cli!' + crypto.randomUUID();
+    }
+    return 'Cli!' + Date.now() + Math.random().toString(36).slice(2, 10);
+}
+
 async function salvarUsuario(e) {
     e.preventDefault();
     if (!validarFormUsuario()) {
@@ -26,6 +58,8 @@ async function salvarUsuario(e) {
     }
     const id = document.getElementById('usuarioId').value;
     const email = document.getElementById('email').value.trim().toLowerCase();
+    const nivelPermissao = document.getElementById('nivelPermissao').value;
+    const senhaDigitada = document.getElementById('senha').value;
 
     const novo = {
         nome: document.getElementById('nome').value.trim(),
@@ -33,19 +67,23 @@ async function salvarUsuario(e) {
         documento: document.getElementById('documento').value.trim(),
         cargo: document.getElementById('cargo').value.trim(),
         email: email,
-        senha: document.getElementById('senha').value,
+        senha: senhaDigitada,
         telefone: document.getElementById('telefone').value.trim(),
-        nivelPermissao: document.getElementById('nivelPermissao').value
+        nivelPermissao: nivelPermissao
     };
 
     try {
         if (typeof Api !== 'undefined') {
+            // Back-end exige senha ao criar usuário; para Cliente (que não faz login), envia senha aleatória interna
+            if (!id && nivelPermissao === 'Cliente' && !novo.senha) {
+                novo.senha = gerarSenhaInternaCliente();
+            }
             if (id) {
                 await Api.atualizar('usuarios', id, novo);
                 showToast('Usuário atualizado com sucesso!');
             } else {
                 await Api.criar('usuarios', novo);
-                showToast('Usuário cadastrado com sucesso!');
+                showToast(nivelPermissao === 'Cliente' ? 'Cliente cadastrado com sucesso!' : 'Usuário cadastrado com sucesso!');
             }
             saveUsuarios(Api.cache.usuarios);
         } else {
@@ -56,7 +94,7 @@ async function salvarUsuario(e) {
                 showToast('Usuário atualizado com sucesso!');
             } else {
                 usuarios.push({ ...novo, id: Date.now().toString() });
-                showToast('Usuário cadastrado com sucesso!');
+                showToast(nivelPermissao === 'Cliente' ? 'Cliente cadastrado com sucesso!' : 'Usuário cadastrado com sucesso!');
             }
             saveUsuarios(usuarios);
         }
@@ -74,6 +112,7 @@ function resetForm() {
     limparErrosCampos(document.getElementById('usuarioForm'));
     document.getElementById('senha').dispatchEvent(new Event('input'));
     document.getElementById('usuarioId').value = '';
+    atualizarVisibilidadeSenha();
 }
 
 function openModal() {
@@ -129,8 +168,11 @@ function editarUsuario(id) {
     document.getElementById('nivelPermissao').value = u.nivelPermissao || '';
     limparErrosCampos(document.getElementById('usuarioForm'));
     document.getElementById('senha').dispatchEvent(new Event('input'));
+    atualizarVisibilidadeSenha();
     closeModal();
-    showToast('Usuário carregado para edição. (Deixe a senha em branco para não alterá-la)');
+    showToast(u.nivelPermissao === 'Cliente'
+        ? 'Cliente carregado para edição.'
+        : 'Usuário carregado para edição. (Deixe a senha em branco para não alterá-la)');
 }
 
 async function excluirUsuario(id) {
@@ -155,14 +197,15 @@ async function excluirUsuario(id) {
 function validarFormUsuario() {
     const obrigatorio = msg => v => v ? { ok: true, msg: '' } : { ok: false, msg };
     const id = document.getElementById('usuarioId').value;
+    const ehCliente = document.getElementById('nivelPermissao').value === 'Cliente';
     const campos = [
         ['nome', obrigatorio('Informe o nome.'), true],
         ['dataNascimento', validarNascimento, true],
         ['documento', validarDocumento, true],
         ['cargo', validarCargo, true],
         ['email', validarEmail, true],
-        // Na edição, a senha pode ser deixada em branco para manter a existente
-        ['senha', (v) => id && !v ? { ok: true, msg: '' } : validarSenha(v), false],
+        // Cliente não precisa de senha; na edição, senha em branco mantém a existente
+        ['senha', (v) => (ehCliente || (id && !v)) ? { ok: true, msg: '' } : validarSenha(v), false],
         ['telefone', validarTelefone, true],
         ['nivelPermissao', obrigatorio('Selecione o nível de permissão.'), true]
     ];
@@ -187,6 +230,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     aplicarMascara('telefone', 'telefone');
     checklistSenha('senha');
 
+    // Oculta campo de senha quando Nível de Permissão = Cliente e reexibe ao trocar para outro perfil
+    $('nivelPermissao').addEventListener('change', atualizarVisibilidadeSenha);
+    $('cargo').addEventListener('change', () => {
+        const cargo = $('cargo').value;
+        if (cargo === 'Cliente') {
+            $('nivelPermissao').value = 'Cliente';
+        } else if ($('nivelPermissao').value === 'Cliente') {
+            $('nivelPermissao').value = '';
+        }
+        atualizarVisibilidadeSenha();
+    });
+    atualizarVisibilidadeSenha();
+
     [['dataNascimento', validarNascimento], ['documento', validarDocumento], ['cargo', validarCargo],
      ['email', validarEmail], ['telefone', validarTelefone]].forEach(([id, fn]) => {
         const el = $(id);
@@ -198,7 +254,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     $('senha').addEventListener('blur', () => {
         const isEditing = $('usuarioId').value;
-        if (!isEditing || $('senha').value) {
+        const ehCliente = $('nivelPermissao').value === 'Cliente';
+        if (!ehCliente && (!isEditing || $('senha').value)) {
             mostrarErroCampo($('senha'), validarSenha($('senha').value).msg);
         }
     });
