@@ -8,6 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../assets/lightmode.css">
     <style>
         #sidebar {
             transition: margin-left .3s, transform .3s;
@@ -34,7 +35,7 @@
                 <h1 class="text-lg font-bold tracking-wide text-slate-100">Menu Principal</h1>
             </div>
             <nav class="p-4 space-y-2">
-                <a href="menu.html"
+                <a href="index.html"
                     class="nav-link flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-800/60 text-slate-300 transition">
                     <i class="fa-solid fa-house text-[#e06666]"></i><span>Dashboard</span>
                 </a>
@@ -123,8 +124,11 @@
                 </button>
                 <h2 class="text-xl font-semibold text-slate-200">Dashboard Geral</h2>
             </div>
-            <span class="text-sm text-slate-400 hidden sm:inline"><i class="fa-regular fa-calendar-days mr-2"></i><span
+            <div class="flex items-center space-x-4">
+                <span class="text-sm text-slate-400 hidden sm:inline"><i class="fa-regular fa-calendar-days mr-2"></i><span
                     id="currentDate"></span></span>
+                <div data-theme-slot></div>
+            </div>
         </header>
 
         <div class="p-4 sm:p-8 space-y-6 max-w-7xl mx-auto w-full">
@@ -355,6 +359,7 @@
     <script src="../FrontApi/RelatoriosPdf.js"></script>
     <script src="../FrontApi/Api.js"></script>
     <script src="scriptMP.js"></script>
+    <script src="../assets/lightmode.js"></script>
 </body>
 
 </html>

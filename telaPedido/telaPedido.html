@@ -7,6 +7,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="pedido.css">
+    <link rel="stylesheet" href="../assets/lightmode.css">
 </head>
 <body class="bg-[#0B132B] text-slate-100 font-sans flex h-screen overflow-hidden">
 
@@ -70,6 +71,7 @@
   <header class="bg-[#1C2541] border-b border-slate-800/80 px-4 sm:px-8 py-4 flex items-center space-x-3 shadow-lg shrink-0">
     <button type="button" onclick="toggleSidebar()" class="w-9 h-9 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition" title="Mostrar/ocultar menu"><i id="setaSidebar" class="fa-solid fa-angles-left"></i></button>
     <h2 class="text-xl font-bold tracking-wide">Pedidos e Vendas</h2>
+    <div data-theme-slot class="ml-auto"></div>
   </header>
 
   <div class="p-4 sm:p-8 max-w-6xl mx-auto w-full space-y-6">
@@ -277,5 +279,6 @@
     <script src="../Validacoes/validacoesCu.js"></script>
     <script src="../FrontApi/Api.js"></script>
     <script src="pedido.js"></script>
+    <script src="../assets/lightmode.js"></script>
 </body>
 </html>

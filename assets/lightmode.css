@@ -1,0 +1,317 @@
+/* ============================================================
+   MOTORPOINT - Modo Claro Global (Light Mode)
+   Aplicado em todas as telas quando body possui a classe .light-mode
+   ============================================================ */
+
+/* Fundo geral da página */
+body.light-mode {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+body.light-mode main {
+  background-color: #f1f5f9 !important;
+}
+
+/* Barra lateral (Sidebar), Cabeçalho, Rodapé e Cards principais */
+body.light-mode aside,
+body.light-mode header,
+body.light-mode footer,
+body.light-mode section,
+body.light-mode #modalAgendamento > div,
+body.light-mode #modalRelatorioAgendamentos > div,
+body.light-mode #modalRelatorioPecas > div,
+body.light-mode #modalRelatorioVendas > div,
+body.light-mode #consultaModal > div,
+body.light-mode #cfModal > div {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Correção específica para a Barra Lateral e Submenus */
+body.light-mode aside h1,
+body.light-mode aside nav a,
+body.light-mode aside nav button,
+body.light-mode aside nav span,
+body.light-mode aside button {
+  color: #1e293b !important;
+}
+
+/* Fundo dos botões principais do menu lateral (Pedidos, Cadastros, Consultas) */
+body.light-mode aside nav button {
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+body.light-mode aside nav button:hover,
+body.light-mode aside nav > a:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Links dentro dos submenus */
+body.light-mode #pedidosSubmenu a,
+body.light-mode #cadastrosSubmenu a,
+body.light-mode #consultasSubmenu a,
+body.light-mode #pedSub a,
+body.light-mode #cadSub a,
+body.light-mode #conSub a {
+  background-color: #fee2e2 !important;
+  color: #991b1b !important;
+}
+
+body.light-mode #pedidosSubmenu a:hover,
+body.light-mode #cadastrosSubmenu a:hover,
+body.light-mode #consultasSubmenu a:hover,
+body.light-mode #pedSub a:hover,
+body.light-mode #cadSub a:hover,
+body.light-mode #conSub a:hover {
+  background-color: #fecaca !important;
+  color: #7f1d1d !important;
+}
+
+/* Fundos customizados Tailwind (#1C2541, #0B132B, slate-800, slate-900, slate-950) */
+body.light-mode .bg-\[\#1C2541\],
+body.light-mode .bg-\[\#1C2541\]\/90,
+body.light-mode .bg-slate-900,
+body.light-mode .bg-slate-900\/90,
+body.light-mode .bg-slate-900\/80,
+body.light-mode .bg-slate-950,
+body.light-mode .bg-slate-950\/80,
+body.light-mode .bg-slate-950\/60 {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+body.light-mode .bg-\[\#0B132B\],
+body.light-mode .bg-\[\#0B132B\]\/50,
+body.light-mode .bg-\[\#0B132B\]\/60,
+body.light-mode .bg-\[\#0B132B\]\/80,
+body.light-mode .bg-slate-800,
+body.light-mode .bg-slate-800\/40,
+body.light-mode .bg-slate-800\/50,
+body.light-mode .bg-slate-800\/70,
+body.light-mode .bg-slate-800\/80 {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Bordas escuras suavizadas */
+body.light-mode .border-slate-800,
+body.light-mode .border-slate-800\/80,
+body.light-mode .border-slate-800\/60,
+body.light-mode .border-slate-700,
+body.light-mode .border-slate-700\/80,
+body.light-mode .border-slate-700\/60 {
+  border-color: #e2e8f0 !important;
+}
+
+body.light-mode .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+body.light-mode .divide-slate-800\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Textos gerais */
+body.light-mode .text-slate-100,
+body.light-mode .text-slate-200,
+body.light-mode .text-slate-300,
+body.light-mode header h1,
+body.light-mode header h2,
+body.light-mode header a {
+  color: #0f172a !important;
+}
+
+body.light-mode header .bg-\[\#E06666\],
+body.light-mode header a.bg-\[\#E06666\] {
+  color: #ffffff !important;
+}
+
+body.light-mode .text-slate-400,
+body.light-mode .text-slate-500 {
+  color: #475569 !important;
+}
+
+body.light-mode .text-white {
+  color: #0f172a !important;
+}
+
+/* Preserva texto branco em botões de destaque coloridos */
+body.light-mode button.text-white,
+body.light-mode a.text-white,
+body.light-mode .bg-\[\#E06666\],
+body.light-mode .bg-\[\#e06666\],
+body.light-mode .bg-emerald-600,
+body.light-mode .bg-red-600,
+body.light-mode .tab.on {
+  color: #ffffff !important;
+}
+
+/* Preserva as cores de alerta e sucesso nos cards e KPIs */
+body.light-mode .text-amber-400,
+body.light-mode .text-amber-300 {
+  color: #d97706 !important;
+}
+
+body.light-mode .text-emerald-400 {
+  color: #059669 !important;
+}
+
+body.light-mode .text-sky-400 {
+  color: #0284c7 !important;
+}
+
+body.light-mode .text-red-400,
+body.light-mode .text-red-300 {
+  color: #dc2626 !important;
+}
+
+body.light-mode .text-blue-400 {
+  color: #2563eb !important;
+}
+
+/* Inputs, Selects e Tabelas */
+body.light-mode input,
+body.light-mode select,
+body.light-mode textarea {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-mode input::placeholder {
+  color: #94a3b8 !important;
+}
+
+body.light-mode select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+body.light-mode tbody tr:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Estilos específicos da tela de Pedidos e Vendas (pedido.css) */
+body.light-mode .inp {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-mode .lbl {
+  color: #334155 !important;
+}
+
+body.light-mode .tab {
+  background-color: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+body.light-mode .tab.on {
+  background-color: #E06666 !important;
+  color: #ffffff !important;
+  border-color: #E06666 !important;
+}
+
+body.light-mode .card-resumo,
+body.light-mode .pedido-card {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+body.light-mode .item-linha {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+body.light-mode .stepper {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-mode .stepper button,
+body.light-mode .stepper input {
+  color: #0f172a !important;
+}
+
+body.light-mode .passo.on {
+  color: #0f172a !important;
+}
+
+body.light-mode .passo i,
+body.light-mode .passo-linha {
+  background-color: #cbd5e1 !important;
+}
+
+body.light-mode .passo.on i {
+  background-color: #10b981 !important;
+}
+
+body.light-mode .passo.pend i {
+  background-color: #f59e0b !important;
+}
+
+body.light-mode .badge {
+  background-color: rgba(15, 23, 42, 0.1) !important;
+  color: #0f172a !important;
+}
+
+body.light-mode .tab.on .badge {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+/* Tela de Login */
+body.light-mode .glow-red {
+  box-shadow: 0 10px 35px -5px rgba(224, 102, 102, 0.2) !important;
+}
+
+body.light-mode .bg-slate-900\/90 {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Scrollbar no modo claro */
+body.light-mode::-webkit-scrollbar-track,
+body.light-mode *::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+body.light-mode::-webkit-scrollbar-thumb,
+body.light-mode *::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
+/* Botão de alternar tema */
+#toggle-theme-btn {
+  background-color: #e06666;
+  color: #ffffff !important;
+  border: none;
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: background-color 0.2s ease, transform 0.15s ease;
+  white-space: nowrap;
+}
+
+#toggle-theme-btn:hover {
+  background-color: #d05555;
+}
+
+#toggle-theme-btn:active {
+  transform: scale(0.97);
+}
+
+
+#toggle-theme-btn:active {
+  transform: scale(0.97);
+}
