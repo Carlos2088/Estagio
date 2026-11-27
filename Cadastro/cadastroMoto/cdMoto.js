@@ -186,6 +186,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         try {
             await Api.carregar('motos', 'usuarios');
             saveMotos(Api.cache.motos);
+            localStorage.setItem('oficina_usuarios', JSON.stringify(Api.cache.usuarios || []));
             atualizarDonos();
         } catch (e) {
             console.warn('Servidor offline, utilizando armazenamento local:', e);

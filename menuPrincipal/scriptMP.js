@@ -275,6 +275,8 @@ function atualizarEstoque() {
     const hoje = document.getElementById('totalPecasCadastradas');
     if (total) total.innerText = pecas.length;
     if (hoje) hoje.innerText = pecas.length;
+    const baixo = document.getElementById('estoqueBaixo');
+    if (baixo) baixo.innerText = pecas.filter(p => (Number(p.quantidade) || 0) <= 5).length;
 }
 
 /* ================= Inicialização ================= */
