@@ -61,8 +61,46 @@ function limparFiltros() {
     renderTabela(dadosAtuais);
 }
 
-function gerarRelatorio() {
-    window.print();
+async function gerarRelatorio() {
+    const texto = (document.getElementById('filtroTexto')?.value || '').trim();
+    const status = document.getElementById('filtroStatus')?.value || '';
+
+    const filtrosAplicados = [
+        texto ? `Busca: "${texto}"` : null,
+        `Status: ${status || 'Todos'}`
+    ].filter(Boolean);
+
+    const comMoto = dadosAtuais.filter(u => u.placa && u.placa !== 'N/A').length;
+    const ativos = dadosAtuais.filter(u => u.status === 'Ativo').length;
+
+    const kpis = [
+        { rotulo: 'Total de Clientes', valor: dadosAtuais.length },
+        { rotulo: 'Com Moto Vinculada', valor: comMoto },
+        { rotulo: 'Ativos', valor: ativos }
+    ];
+
+    const colunas = ['Nome', 'Telefone', 'E-mail', 'Placa Vinculada', 'Status'];
+    const linhas = dadosAtuais.map(u => [
+        u.nome,
+        u.numero,
+        u.email,
+        u.placa,
+        u.status
+    ]);
+
+    if (window.RelatoriosPdf) {
+        await window.RelatoriosPdf.exportarRelatorioPDF({
+            titulo: 'Relatório de Clientes e Usuários',
+            subtitulo: 'Listagem de clientes cadastrados, contatos e veículos vinculados',
+            filtros: filtrosAplicados,
+            kpis,
+            colunas,
+            linhas,
+            nomeArquivo: 'relatorio-clientes-motorpoint'
+        });
+    } else {
+        window.print();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -77,4 +115,3 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 });
-

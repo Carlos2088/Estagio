@@ -55,8 +55,47 @@ function limparFiltros() {
     renderTabela(dadosAtuais);
 }
 
-function gerarRelatorio() {
-    window.print();
+async function gerarRelatorio() {
+    const texto = (document.getElementById('filtroTexto')?.value || '').trim();
+    const status = document.getElementById('filtroStatus')?.value || '';
+
+    const filtrosAplicados = [
+        texto ? `Busca: "${texto}"` : null,
+        `Status: ${status || 'Todos'}`
+    ].filter(Boolean);
+
+    const marcasDistintas = new Set(dadosAtuais.map(m => m.marca).filter(Boolean)).size;
+    const disponiveis = dadosAtuais.filter(m => m.status === 'Disponível').length;
+
+    const kpis = [
+        { rotulo: 'Total de Motos', valor: dadosAtuais.length },
+        { rotulo: 'Marcas Distintas', valor: marcasDistintas },
+        { rotulo: 'Disponíveis', valor: disponiveis }
+    ];
+
+    const colunas = ['Placa', 'Modelo', 'Marca', 'Ano', 'Proprietário', 'Status'];
+    const linhas = dadosAtuais.map(m => [
+        m.placa,
+        m.modelo,
+        m.marca,
+        String(m.ano),
+        m.proprietario,
+        m.status
+    ]);
+
+    if (window.RelatoriosPdf) {
+        await window.RelatoriosPdf.exportarRelatorioPDF({
+            titulo: 'Relatório de Motos Cadastradas',
+            subtitulo: 'Listagem de motocicletas e proprietários registrados na oficina',
+            filtros: filtrosAplicados,
+            kpis,
+            colunas,
+            linhas,
+            nomeArquivo: 'relatorio-motos-motorpoint'
+        });
+    } else {
+        window.print();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

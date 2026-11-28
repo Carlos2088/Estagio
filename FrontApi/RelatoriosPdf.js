@@ -186,15 +186,19 @@
               doc.setDrawColor(226, 232, 240);
               doc.line(margem, pageHeight - 12, pageWidth - margem, pageHeight - 12);
 
-              // Texto do rodapé
+              // Texto do rodapé esquerdo
               doc.text('MOTORPOINT · Sistema de Gestão de Oficina', margem, pageHeight - 7);
-              doc.text(`Página ${pageNumber}`, pageWidth - margem, pageHeight - 7, { align: 'right' });
             }
           });
 
-          // Substituir total de páginas dinamicamente se o jsPDF suportar
-          if (typeof doc.putTotalPages === 'function') {
-            // Se usar putTotalPages
+          // Numeração completa "Página X de Y" em todas as páginas
+          const totalPaginas = doc.internal.getNumberOfPages();
+          for (let i = 1; i <= totalPaginas; i++) {
+            doc.setPage(i);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(148, 163, 184);
+            doc.text(`Página ${i} de ${totalPaginas}`, pageWidth - margem, pageHeight - 7, { align: 'right' });
           }
 
           doc.save(`${nomeArquivo}-${new Date().toISOString().slice(0, 10)}.pdf`);
