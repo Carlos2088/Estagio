@@ -76,6 +76,15 @@
     },
     async me() {
       cache.me = await req('GET', '/api/auth/me');
+      if (cache.me && cache.me.perfil) {
+        try {
+          localStorage.setItem('motorpoint_user_session', JSON.stringify({
+            usuario: cache.me.nome || '',
+            perfil: cache.me.perfil,
+            loginTime: new Date().toISOString()
+          }));
+        } catch (e) {}
+      }
       return cache.me;
     },
     // Api.carregar('usuarios', 'pecas', 'config', 'me', ...) busca no servidor e guarda em Api.cache
