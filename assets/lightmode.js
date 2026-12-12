@@ -12,9 +12,7 @@
   function saveTheme(theme) {
     try {
       localStorage.setItem(STORAGE_KEY, theme);
-    } catch (_) {
-      // Ignora caso o navegador bloqueie o localStorage
-    }
+    } catch (_) {}
   }
 
   function ensureButton() {
@@ -55,8 +53,79 @@
     }
   }
 
+  /* Efeito de onda suave nas bolinhas do background */
+  function initWaveBackground() {
+    if (typeof document === "undefined" || !document.body) return;
+    if (document.getElementById("mp-bg-wave")) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.id = "mp-bg-wave";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.position = "fixed";
+    canvas.style.inset = "0";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.pointerEvents = "none";
+    canvas.style.zIndex = "-1";
+    document.body.prepend(canvas);
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let t = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+      const isLight = document.body.classList.contains("light-mode");
+      const spacing = 30;
+      const cols = Math.ceil(width / spacing) + 1;
+      const rows = Math.ceil(height / spacing) + 1;
+
+      for (let ix = 0; ix < cols; ix++) {
+        const baseX = ix * spacing;
+        for (let iy = 0; iy < rows; iy++) {
+          const baseY = iy * spacing;
+          const pulse = (Math.sin(baseX * 0.015 + baseY * 0.015 - t) + 1) * 0.5;
+          const radius = 1.0 + pulse * 0.65;
+          const alpha = (isLight ? 0.05 : 0.06) + pulse * (isLight ? 0.09 : 0.12);
+
+          ctx.beginPath();
+          ctx.arc(baseX, baseY, radius, 0, Math.PI * 2);
+          ctx.fillStyle = isLight
+            ? `rgba(15, 23, 42, ${alpha.toFixed(3)})`
+            : `rgba(148, 163, 184, ${alpha.toFixed(3)})`;
+          ctx.fill();
+        }
+      }
+
+      if (!reduceMotion) {
+        t += 0.018;
+        requestAnimationFrame(draw);
+      }
+    }
+
+    draw();
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(getSavedTheme());
+    initWaveBackground();
 
     const btn = ensureButton();
     if (btn) {

@@ -8,11 +8,12 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="../../assets/lightmode.css">
+    <link rel="stylesheet" href="../../assets/theme.css">
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col font-sans">
 
     <!-- HEADER -->
-    <header class="bg-[#1C2541] border-b border-slate-800/80 px-8 py-4 flex items-center justify-between shadow-lg">
+    <header class="bg-[#1C2541] border-b border-slate-800/80 px-4 sm:px-8 py-4 flex flex-wrap gap-3 items-center justify-between shadow-lg">
         <div class="flex items-center space-x-4">
             <a href="../../menuPrincipal/index.html" class="text-slate-300 hover:text-white transition flex items-center space-x-2">
                 <i class="fa-solid fa-arrow-left text-lg"></i>
@@ -51,6 +52,8 @@
                         <option value="">Todos os status</option>
                         <option value="Normal">Normal</option>
                         <option value="Estoque Baixo">Estoque Baixo</option>
+                        <option value="Sem estoque">Sem estoque</option>
+                        <option value="Inativo">Inativos</option>
                     </select>
                 </div>
                 <div class="flex items-end">
@@ -70,6 +73,7 @@
                             <th class="p-4 text-center">QUANTIDADE</th>
                             <th class="p-4 text-right">PREÇO (R$)</th>
                             <th class="p-4 text-center">STATUS</th>
+                            <th id="thAcoesPeca" class="p-4 text-right">AÇÕES</th>
                         </tr>
                     </thead>
                     <tbody id="tabelaPecas" class="divide-y divide-slate-800/60 text-sm text-slate-200">
@@ -77,6 +81,7 @@
                     </tbody>
                 </table>
             </div>
+            <div id="paginacaoPecas" class="mp-paginacao"></div>
         </div>
     </main>
 
@@ -85,6 +90,7 @@
     <script src="../../FrontApi/RelatoriosPdf.js"></script>
     <script src="../../FrontApi/Api.js"></script>
     <script src="../../FrontApi/Permissoes.js"></script>
+    <script src="../../FrontApi/ConsultaUtils.js"></script>
     <script src="csPeca.js"></script>
 
     <!-- MODAL RELATÓRIO DE PEÇAS & BAIXAS -->
@@ -202,5 +208,67 @@
     </div>
 
     <script src="../../assets/lightmode.js"></script>
+
+    <!-- MODAL EDITAR PEÇA -->
+    <div id="modalEditarPeca" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md items-center justify-center p-4 z-50">
+        <div class="bg-[#1C2541] border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-6 border-b border-slate-800 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-slate-100">Editar Peça</h3>
+                <button type="button" onclick="fecharModalEditarPeca()" class="text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="formEditarPeca" onsubmit="salvarEdicaoPeca(event)" class="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <input type="hidden" id="editPecaId">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Código Interno *</label>
+                    <input type="text" id="editPecaCodInt" required class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 uppercase focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Código Original</label>
+                    <input type="text" id="editPecaCodOrig" class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 uppercase focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Descrição *</label>
+                    <input type="text" id="editPecaDesc" required class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Marca</label>
+                    <input type="text" id="editPecaMarca" class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Fornecedor</label>
+                    <input type="text" id="editPecaForn" class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Quantidade em Estoque *</label>
+                    <input type="number" min="0" id="editPecaQtd" required class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Preço de Venda (R$) *</label>
+                    <input type="number" min="0" step="0.01" id="editPecaPreco" required class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Localização</label>
+                    <input type="text" id="editPecaLoc" class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Unidade</label>
+                    <select id="editPecaUnid" class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-2.5 text-slate-100 focus:outline-none focus:border-[#E06666]">
+                        <option value="UN">UN</option>
+                        <option value="KG">KG</option>
+                        <option value="L">L</option>
+                        <option value="PAR">PAR</option>
+                        <option value="JOGO">JOGO</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2 flex justify-end space-x-3 pt-2">
+                    <button type="button" onclick="fecharModalEditarPeca()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">Cancelar</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#E06666] hover:bg-[#c95252] text-white font-semibold transition">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-6 right-6 bg-emerald-600 text-white px-6 py-3.5 rounded-xl shadow-2xl z-50 font-medium"></div>
+
 </body>
 </html>

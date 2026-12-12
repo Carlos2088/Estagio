@@ -230,6 +230,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     aplicarMascara('telefone', 'telefone');
     checklistSenha('senha');
 
+    const btnOlhoSenha = $('btnOlhoSenha');
+    const eyeIconSenha = $('eyeIconSenha');
+    if (btnOlhoSenha && eyeIconSenha) {
+        btnOlhoSenha.addEventListener('click', () => {
+            const mostrar = $('senha').type === 'password';
+            $('senha').type = mostrar ? 'text' : 'password';
+            eyeIconSenha.className = mostrar ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+        });
+    }
+
     // Oculta campo de senha quando Nível de Permissão = Cliente e reexibe ao trocar para outro perfil
     $('nivelPermissao').addEventListener('change', atualizarVisibilidadeSenha);
     $('cargo').addEventListener('change', () => {

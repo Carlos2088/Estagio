@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="pedido.css">
     <link rel="stylesheet" href="../assets/lightmode.css">
+    <link rel="stylesheet" href="../assets/theme.css">
 </head>
 <body class="bg-[#0B132B] text-slate-100 font-sans flex h-screen overflow-hidden">
 
@@ -15,10 +16,15 @@
 
 <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 bg-slate-900 border-r border-slate-800 flex flex-col justify-between shadow-xl -translate-x-full lg:translate-x-0">
   <div class="overflow-y-auto">
-    <div class="p-5 border-b border-slate-800 flex items-center space-x-3">
-      <i class="fa-solid fa-motorcycle text-[#e06666] text-2xl"></i>
-      <h1 class="text-lg font-bold tracking-wide">Menu Principal</h1>
-    </div>
+    <div class="p-5 border-b border-slate-800/80 flex items-center space-x-3">
+                <div class="p-2.5 rounded-xl bg-gradient-to-br from-[#e06666] to-[#b34747] text-white shadow-md flex items-center justify-center">
+                    <i class="fa-solid fa-motorcycle text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-black tracking-wider uppercase italic text-slate-100 leading-tight">MOTOR<span class="text-[#e06666]">POINT</span></h1>
+                    <p class="text-[10px] text-slate-400 uppercase tracking-widest">Gestão de Oficina</p>
+                </div>
+            </div>
     <nav class="p-4 space-y-2">
       <a href="../menuPrincipal/index.html" class="flex items-center space-x-3 p-3 rounded-xl hover:bg-slate-800/60 text-slate-300 transition"><i class="fa-solid fa-house text-[#e06666]"></i><span>Dashboard</span></a>
 
@@ -87,12 +93,15 @@
         <span id="bannerTxt"></span>
         <button type="button" onclick="limparForm()" class="underline">Cancelar edição</button>
       </div>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div class="bg-[#1C2541] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden">
           <div class="bg-slate-800/70 px-6 py-3 font-bold text-sm tracking-wider text-center">VENDEDOR</div>
           <div class="p-6 space-y-4">
             <div><label class="lbl">Nome *</label><input id="vNome" class="inp" placeholder="Nome do vendedor"></div>
             <div><label class="lbl">Cargo</label><input id="vCargo" class="inp" placeholder="Ex: Atendente"></div>
+            <button type="button" onclick="abrirModalColaboradores()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-slate-200 text-xs font-semibold transition flex items-center justify-center space-x-2">
+              <i class="fa-solid fa-users text-[#e06666]"></i><span>Consultar Colaboradores</span>
+            </button>
           </div>
         </div>
 
@@ -103,6 +112,9 @@
             <div><label class="lbl">Número</label><input id="cNumero" class="inp" placeholder="(44) 99999-9999"></div>
             <div><label class="lbl">CPF/CNPJ</label><input id="cDoc" class="inp" placeholder="000.000.000-00"></div>
             <div><label class="lbl">Moto</label><select id="cMoto" class="inp"><option value="">Sem moto (venda balcão)</option></select></div>
+            <button type="button" onclick="abrirModalClientesPedido()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-slate-200 text-xs font-semibold transition flex items-center justify-center space-x-2">
+              <i class="fa-solid fa-user-check text-[#e06666]"></i><span>Consultar Clientes</span>
+            </button>
           </div>
         </div>
 
@@ -252,6 +264,64 @@
           <span>Gerar PDF Formatado</span>
         </button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL COLABORADORES -->
+<div id="modalColaboradores" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md items-center justify-center p-4 z-50">
+  <div class="bg-[#1C2541] border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="p-6 border-b border-slate-800 flex justify-between items-center">
+      <div>
+        <h3 class="text-lg font-bold text-slate-100">Colaboradores e Cargos</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Consulte a equipe ou clique para selecionar como vendedor do pedido.</p>
+      </div>
+      <button type="button" onclick="fecharModalColaboradores()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+    </div>
+    <div class="p-4 border-b border-slate-800/60 bg-[#0B132B]/50">
+      <input type="text" id="buscaColaborador" oninput="renderColaboradores()" placeholder="Buscar por nome ou cargo..." class="inp text-sm">
+    </div>
+    <div class="flex-1 overflow-y-auto p-4">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase">
+            <th class="pb-2.5">Nome</th>
+            <th class="pb-2.5">Cargo</th>
+            <th class="pb-2.5">Perfil</th>
+            <th class="pb-2.5 text-right">Ação</th>
+          </tr>
+        </thead>
+        <tbody id="listaColaboradores" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CLIENTES -->
+<div id="modalClientesPedido" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md items-center justify-center p-4 z-50">
+  <div class="bg-[#1C2541] border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="p-6 border-b border-slate-800 flex justify-between items-center">
+      <div>
+        <h3 class="text-lg font-bold text-slate-100">Consultar Clientes</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Selecione um cliente para preencher nome, contato, documento e motos automaticamente.</p>
+      </div>
+      <button type="button" onclick="fecharModalClientesPedido()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+    </div>
+    <div class="p-4 border-b border-slate-800/60 bg-[#0B132B]/50">
+      <input type="text" id="buscaClientePedido" oninput="renderClientesPedido()" placeholder="Buscar por nome, CPF/CNPJ ou telefone..." class="inp text-sm">
+    </div>
+    <div class="flex-1 overflow-y-auto p-4">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase">
+            <th class="pb-2.5">Nome</th>
+            <th class="pb-2.5">Telefone</th>
+            <th class="pb-2.5">CPF / CNPJ</th>
+            <th class="pb-2.5 text-right">Ação</th>
+          </tr>
+        </thead>
+        <tbody id="listaClientesPedidoModal" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+      </table>
     </div>
   </div>
 </div>

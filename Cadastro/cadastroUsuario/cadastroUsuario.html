@@ -8,11 +8,12 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="../../assets/lightmode.css">
+    <link rel="stylesheet" href="../../assets/theme.css">
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col font-sans">
 
     <!-- HEADER ESCURO COM ACENTO CORAL -->
-    <header class="bg-[#1C2541] border-b border-slate-800/80 px-8 py-4 flex items-center justify-between shadow-lg">
+    <header class="bg-[#1C2541] border-b border-slate-800/80 px-4 sm:px-8 py-4 flex flex-wrap gap-3 items-center justify-between shadow-lg">
         <div class="flex items-center space-x-4">
             <a href="../../menuPrincipal/index.html" class="text-slate-300 hover:text-white transition flex items-center space-x-2">
                 <i class="fa-solid fa-arrow-left text-lg"></i>
@@ -30,7 +31,7 @@
     <!-- MAIN CONTAINER -->
     <main class="flex-1 max-w-5xl mx-auto w-full p-6 md:p-10 flex items-center justify-center">
         <div class="bg-[#1C2541] border border-slate-800 rounded-3xl shadow-2xl p-8 w-full">
-            <form id="usuarioForm" novalidate onsubmit="salvarUsuario(event)" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <form id="usuarioForm" novalidate onsubmit="salvarUsuario(event)" class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                 <input type="hidden" id="usuarioId">
                 
                 <!-- Nome -->
@@ -59,14 +60,8 @@
 
                 <!-- Email -->
                 <div>
-                    <label class="block text-sm font-medium text-slate-300 mb-1.5">Email *</label>
+                    <label for="email" class="block text-sm font-medium text-slate-300 mb-1.5">Email *</label>
                     <input type="email" id="email" required placeholder="usuario@email.com" class="w-full bg-[#0B132B] border border-slate-700/80 rounded-xl p-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E06666] focus:ring-1 focus:ring-[#E06666] transition">
-                </div>
-
-                <!-- Senha -->
-                <div id="campoSenhaContainer">
-                    <label class="block text-sm font-medium text-slate-300 mb-1.5">Senha *</label>
-                    <input type="password" id="senha" required placeholder="••••••••" class="w-full bg-[#0B132B] border border-slate-700/80 rounded-xl p-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E06666] focus:ring-1 focus:ring-[#E06666] transition">
                 </div>
 
                 <!-- Telefone -->
@@ -76,7 +71,7 @@
                 </div>
 
                 <!-- Nivel de Permissao -->
-                <div>
+                <div class="md:col-span-2">
                     <label class="block text-sm font-medium text-slate-300 mb-1.5">Nivel de Permissão *</label>
                     <select id="nivelPermissao" required class="w-full bg-[#0B132B] border border-slate-700/80 rounded-xl p-3 text-slate-100 focus:outline-none focus:border-[#E06666] focus:ring-1 focus:ring-[#E06666] transition">
                         <option value="" class="bg-[#0B132B] text-slate-400">Selecione...</option>
@@ -85,6 +80,17 @@
                         <option value="Mecânico" class="bg-[#0B132B]">Mecânico</option>
                         <option value="Cliente" class="bg-[#0B132B]">Cliente</option>
                     </select>
+                </div>
+
+                <!-- Senha (largura total para não gerar espaço vazio na linha) -->
+                <div id="campoSenhaContainer" class="md:col-span-2">
+                    <label for="senha" class="block text-sm font-medium text-slate-300 mb-1.5">Senha *</label>
+                    <div class="relative">
+                        <input type="password" id="senha" required placeholder="••••••••" class="w-full bg-[#0B132B] border border-slate-700/80 rounded-xl p-3 pr-11 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E06666] focus:ring-1 focus:ring-[#E06666] transition">
+                        <button type="button" id="btnOlhoSenha" class="absolute top-0 right-0 h-[48px] pr-3.5 flex items-center text-slate-400 hover:text-slate-200 transition" title="Mostrar/ocultar senha" aria-label="Mostrar/ocultar senha">
+                            <i id="eyeIconSenha" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- BOTÕES -->

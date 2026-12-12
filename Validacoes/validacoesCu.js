@@ -202,6 +202,19 @@ function validarPlaca(valor) {
   return vOk();
 }
 function mascaraChassi(valor) { return String(valor || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17); }
+function anoDoChassi(valor) {
+  const v = String(valor || '').trim().toUpperCase();
+  if (v.length < 10) return null;
+  const i = CODIGO_ANO_CHASSI.indexOf(v[9]);
+  if (i < 0) return null;
+  const atual = new Date().getFullYear();
+  const candidatos = [2040 + i, 2010 + i, 1980 + i];
+  for (const ano of candidatos) {
+    if (ano <= atual) return ano;
+    if (ano === atual + 1) return atual;
+  }
+  return 1980 + i;
+}
 function validarChassi(valor, anoFab) {
   const v = String(valor || '').trim().toUpperCase();
   if (!v) return vErro('Informe o chassi.');
@@ -328,7 +341,12 @@ function aplicarMascaraFn(id, fn) {
   if (el) el.addEventListener('input', () => { el.value = fn(el.value); });
 }
 function nomesClientesCadastrados() {
-  try { return (JSON.parse(localStorage.getItem('oficina_usuarios')) || []).map(u => u.nome).filter(Boolean); } catch (e) { return []; }
+  try {
+    return (JSON.parse(localStorage.getItem('oficina_usuarios')) || [])
+      .filter(u => u.nivelPermissao === 'Cliente' || String(u.cargo || '').trim().toLowerCase() === 'cliente')
+      .map(u => u.nome)
+      .filter(Boolean);
+  } catch (e) { return []; }
 }
 
 if (typeof module !== 'undefined') {

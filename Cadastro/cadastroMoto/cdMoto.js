@@ -78,6 +78,67 @@ function openModal() {
     renderTabela(getMotos());
 }
 
+function abrirModalClientesMoto() {
+    const modal = document.getElementById('modalClientesMoto');
+    if (!modal) return;
+    const busca = document.getElementById('buscaClienteMoto');
+    if (busca) busca.value = '';
+    renderClientesMotoModal();
+    modal.classList.remove('hidden');
+}
+
+function fecharModalClientesMoto() {
+    const modal = document.getElementById('modalClientesMoto');
+    if (modal) modal.classList.add('hidden');
+}
+
+function renderClientesMotoModal() {
+    const tbody = document.getElementById('listaClientesMotoModal');
+    if (!tbody) return;
+    const termo = (document.getElementById('buscaClienteMoto')?.value || '').trim().toLowerCase();
+    const usuarios = (typeof Api !== 'undefined' && Api.cache && Api.cache.usuarios && Api.cache.usuarios.length)
+        ? Api.cache.usuarios
+        : JSON.parse(localStorage.getItem('oficina_usuarios') || '[]');
+    const clientes = usuarios.filter(u =>
+        u.nivelPermissao === 'Cliente' || String(u.cargo || '').trim().toLowerCase() === 'cliente'
+    ).filter(u =>
+        !termo ||
+        (u.nome || '').toLowerCase().includes(termo) ||
+        (u.documento || '').toLowerCase().includes(termo) ||
+        (u.telefone || '').toLowerCase().includes(termo)
+    );
+
+    if (!clientes.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum cliente encontrado.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = clientes.map(u => `
+        <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 font-medium text-slate-100">${u.nome || ''}</td>
+            <td class="py-3 text-slate-300">${u.telefone || '-'}</td>
+            <td class="py-3 font-mono text-xs text-slate-400">${u.documento || '-'}</td>
+            <td class="py-3 text-right">
+                <button type="button" onclick="selecionarClienteMoto('${u.id}')" class="px-3 py-1.5 rounded-lg bg-[#E06666] hover:bg-[#c95252] text-white text-xs font-semibold transition">Selecionar</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function selecionarClienteMoto(id) {
+    const usuarios = (typeof Api !== 'undefined' && Api.cache && Api.cache.usuarios && Api.cache.usuarios.length)
+        ? Api.cache.usuarios
+        : JSON.parse(localStorage.getItem('oficina_usuarios') || '[]');
+    const u = usuarios.find(x => String(x.id) === String(id));
+    if (!u) return;
+    const donoEl = document.getElementById('dono');
+    donoEl.value = u.nome || '';
+    if (typeof mostrarErroCampo === 'function') {
+        mostrarErroCampo(donoEl, validarClienteCadastrado(donoEl.value).msg);
+    }
+    fecharModalClientesMoto();
+}
+
 function closeModal() {
     document.getElementById('consultaModal').classList.add('hidden');
 }
@@ -178,6 +239,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     aplicarMascaraFn('placa', mascaraPlaca);
     aplicarMascaraFn('chassi', mascaraChassi);
     ligarValidacaoCampos(camposMoto());
+
+    // Preenche o ano de fabricação automaticamente pelo 10º caractere do chassi
+    $('chassi').addEventListener('input', () => {
+        if (typeof anoDoChassi === 'function') {
+            const anoDetectado = anoDoChassi($('chassi').value);
+            if (anoDetectado) {
+                $('ano').value = anoDetectado;
+                mostrarErroCampo($('ano'), validarAnoFabricacao(String(anoDetectado)).msg);
+                if ($('chassi').value.trim().length === 17) {
+                    mostrarErroCampo($('chassi'), validarChassi($('chassi').value, $('ano').value).msg);
+                }
+            }
+        }
+    });
+
     // ao mudar o ano, reconfere o chassi (o 10º caractere precisa combinar com o ano)
     $('ano').addEventListener('change', () => { if ($('chassi').value.trim()) mostrarErroCampo($('chassi'), validarChassi($('chassi').value, $('ano').value).msg); });
 

@@ -12,7 +12,9 @@ const CORES = {
 const STATUS = {
     'Agendado': 'bg-sky-500/20 text-sky-400',
     'Em Andamento': 'bg-amber-500/20 text-amber-400',
-    'Concluído': 'bg-emerald-500/20 text-emerald-400'
+    'Concluído': 'bg-emerald-500/20 text-emerald-400',
+    'Cancelado': 'bg-red-500/20 text-red-400',
+    'Inativo': 'bg-slate-600/30 text-slate-400'
 };
 
 /* ================= Armazenamento ================= */
@@ -25,18 +27,37 @@ function gravar(chave, valor) {
 }
 function esc(t) {
     const d = document.createElement('div');
-    d.textContent = t;
+    d.textContent = t == null ? '' : String(t);
     return d.innerHTML;
+}
+function semAcento(t) {
+    return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function getUsuariosLista() {
+    if (typeof Api !== 'undefined' && Api.cache && Api.cache.usuarios && Api.cache.usuarios.length) {
+        return Api.cache.usuarios;
+    }
+    return ler('oficina_usuarios', []);
+}
+
+function getMotosLista() {
+    if (typeof Api !== 'undefined' && Api.cache && Api.cache.motos && Api.cache.motos.length) {
+        return Api.cache.motos;
+    }
+    return ler('oficina_motos', []);
 }
 
 /* ================= Estado ================= */
-let coresDias = ler('oficina_cores_dias', {});        // { '2026-10-17': 'verde' }
-let agendamentos = ler('oficina_agendamentos', []);    // [{id, data, hora, servico, cliente, status}]
+let coresDias = ler('oficina_cores_dias', {});
+let agendamentos = ler('oficina_agendamentos', []);
 let mesVisivel = new Date(); mesVisivel.setDate(1);
 const chaveData = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let diaSelecionado = chaveData(new Date());
+let cfAgAcao = null;
 
 function formatarData(chave) {
+    if (!chave) return '';
     const [a, m, d] = chave.split('-');
     return `${d}/${m}/${a}`;
 }
@@ -152,7 +173,7 @@ function renderCalendario() {
     for (let d = 1; d <= diasNoMes; d++) {
         const chave = chaveData(new Date(ano, mes, d));
         const cor = CORES[coresDias[chave]];
-        const temAg = agendamentos.some(a => a.data === chave);
+        const temAg = agendamentos.some(a => a.data === chave && a.status !== 'Inativo');
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -176,26 +197,56 @@ function renderCalendario() {
     }
 }
 
-/* ================= Agendamentos ================= */
+/* ================= Modal de Confirmação Próprio ================= */
+function abrirConfirmAg(titulo, texto, corBtn, textoBtn, aoConfirmar) {
+    const modal = document.getElementById('modalConfirmAg');
+    if (!modal) {
+        if (aoConfirmar) aoConfirmar();
+        return;
+    }
+    document.getElementById('cfAgTitulo').innerText = titulo;
+    document.getElementById('cfAgTexto').innerText = texto;
+    const btnOk = document.getElementById('cfAgOk');
+    btnOk.innerText = textoBtn;
+    btnOk.className = `px-5 py-2 rounded-lg text-white font-semibold transition ${corBtn}`;
+    cfAgAcao = aoConfirmar;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function fecharConfirmAg() {
+    const modal = document.getElementById('modalConfirmAg');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    cfAgAcao = null;
+}
+
+/* ================= Agendamentos (Somente Inativação, sem Exclusão) ================= */
 function renderAgendamentos() {
     const lista = document.getElementById('listaAgendamentos');
     const titulo = document.getElementById('tituloAgendamentos');
     if (!lista) return;
 
+    const mostrarInativos = !!document.getElementById('mostrarInativosAg')?.checked;
     const ehHoje = diaSelecionado === chaveData(new Date());
     if (titulo) titulo.innerText = ehHoje ? 'Agendamentos do Dia' : `Agendamentos de ${formatarData(diaSelecionado)}`;
 
     const doDia = agendamentos
-        .filter(a => a.data === diaSelecionado)
+        .filter(a => a.data === diaSelecionado && (mostrarInativos || a.status !== 'Inativo'))
         .sort((a, b) => a.hora.localeCompare(b.hora));
 
     if (!doDia.length) {
-        lista.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">Nenhum agendamento para este dia. Clique no + para adicionar.</p>`;
+        lista.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">Nenhum agendamento ativo para este dia. Clique no + para adicionar.</p>`;
         return;
     }
 
-    lista.innerHTML = doDia.map(a => `
-        <div class="flex items-center justify-between gap-3 p-4 rounded-xl bg-slate-800/40 border border-slate-800">
+    lista.innerHTML = doDia.map(a => {
+        const ehInativo = a.status === 'Inativo';
+        const idSafe = esc(String(a.id));
+        return `
+        <div class="flex items-center justify-between gap-3 p-4 rounded-xl bg-slate-800/40 border border-slate-800 ${ehInativo ? 'opacity-60' : ''}">
             <div class="flex items-center space-x-4 min-w-0">
                 <div class="bg-[#e06666]/10 text-[#e06666] font-bold px-3 py-2 rounded-lg text-sm">${esc(a.hora)}</div>
                 <div class="min-w-0">
@@ -204,27 +255,18 @@ function renderAgendamentos() {
                 </div>
             </div>
             <div class="flex items-center space-x-2 shrink-0">
-                <button type="button" onclick="alternarStatus('${a.id}')" title="Clique para mudar o status" class="text-xs px-3 py-1 rounded-full ${STATUS[a.status]}">${esc(a.status)}</button>
-                <button type="button" onclick="removerAgendamento('${a.id}')" class="w-8 h-8 rounded-lg text-slate-500 hover:text-red-400 hover:bg-slate-800 transition" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button>
+                <button type="button" onclick="alternarStatus('${idSafe}')" title="Clique para mudar o status" class="text-xs px-3 py-1 rounded-full ${STATUS[a.status] || 'bg-slate-700 text-slate-300'}">${esc(a.status)}</button>
+                ${a.status !== 'Cancelado' && !ehInativo ? `<button type="button" onclick="cancelarAgendamento('${idSafe}')" title="Cancelar agendamento" aria-label="Cancelar agendamento" class="px-2.5 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 text-xs font-medium transition"><i class="fa-solid fa-ban"></i></button>` : ''}
+                ${ehInativo
+                    ? `<button type="button" onclick="reativarAgendamento('${idSafe}')" title="Reativar agendamento" aria-label="Reativar agendamento" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs font-medium transition"><i class="fa-solid fa-rotate-left"></i></button>`
+                    : `<button type="button" onclick="inativarAgendamento('${idSafe}')" title="Inativar agendamento (preserva histórico)" aria-label="Inativar agendamento" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-medium transition"><i class="fa-solid fa-box-archive"></i></button>`
+                }
             </div>
-        </div>`).join('');
+        </div>`;
+    }).join('');
 }
 
-async function alternarStatus(id) {
-    const ordem = Object.keys(STATUS);
-    const ag = agendamentos.find(a => a.id === id);
-    if (!ag) return;
-    ag.status = ordem[(ordem.indexOf(ag.status) + 1) % ordem.length];
-    gravar('oficina_agendamentos', agendamentos);
-    renderAgendamentos();
-    if (typeof Api !== 'undefined' && Api.salvarConfig) {
-        try { await Api.salvarConfig({ agendamentos, coresDias }); } catch (e) {}
-    }
-}
-
-async function removerAgendamento(id) {
-    if (!confirm('Excluir este agendamento?')) return;
-    agendamentos = agendamentos.filter(a => a.id !== id);
+async function persistirAgendamentos() {
     gravar('oficina_agendamentos', agendamentos);
     renderAgendamentos();
     renderCalendario();
@@ -233,10 +275,154 @@ async function removerAgendamento(id) {
     }
 }
 
+async function alternarStatus(id) {
+    const ordem = ['Agendado', 'Em Andamento', 'Concluído', 'Cancelado'];
+    const ag = agendamentos.find(a => String(a.id) === String(id));
+    if (!ag) return;
+    const idx = ordem.indexOf(ag.status);
+    ag.status = ordem[(idx + 1) % ordem.length];
+    await persistirAgendamentos();
+}
+
+function cancelarAgendamento(id) {
+    const ag = agendamentos.find(a => String(a.id) === String(id));
+    if (!ag || ag.status === 'Cancelado') return;
+    abrirConfirmAg(
+        'Cancelar Agendamento',
+        `Deseja marcar o agendamento de "${ag.servico}" (${ag.hora}) como Cancelado? Os dados permanecerão salvos no histórico.`,
+        'bg-amber-600 hover:bg-amber-500',
+        'Cancelar Agendamento',
+        async () => {
+            ag.status = 'Cancelado';
+            await persistirAgendamentos();
+        }
+    );
+}
+
+function inativarAgendamento(id) {
+    const ag = agendamentos.find(a => String(a.id) === String(id));
+    if (!ag || ag.status === 'Inativo') return;
+    abrirConfirmAg(
+        'Inativar Agendamento',
+        `Deseja inativar o agendamento de "${ag.servico}" (${ag.hora})? Os registros nunca são apagados e podem ser consultados marcando "Mostrar inativos".`,
+        'bg-red-600 hover:bg-red-500',
+        'Inativar',
+        async () => {
+            ag.status = 'Inativo';
+            await persistirAgendamentos();
+        }
+    );
+}
+
+async function reativarAgendamento(id) {
+    const ag = agendamentos.find(a => String(a.id) === String(id));
+    if (!ag) return;
+    ag.status = 'Agendado';
+    await persistirAgendamentos();
+}
+
+/* ================= Lista de Clientes & Vinculação de Moto ================= */
+function ehCliente(u) {
+    return u && (u.nivelPermissao === 'Cliente' || String(u.cargo || '').trim().toLowerCase() === 'cliente');
+}
+
+function atualizarListaClientesAg() {
+    const dl = document.getElementById('listaClientesAg');
+    if (!dl) return;
+    const nomesClientes = getUsuariosLista().filter(ehCliente).map(u => u.nome).filter(Boolean);
+    const todos = Array.from(new Set(nomesClientes)).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    dl.innerHTML = todos.map(n => `<option value="${esc(n)}">`).join('');
+}
+
+function carregarMotosAgendamento() {
+    const sel = document.getElementById('agMoto');
+    const clienteInput = document.getElementById('agCliente');
+    if (!sel || !clienteInput) return;
+
+    const selecionadoAntes = sel.value;
+    const nome = semAcento(clienteInput.value).trim().toLowerCase();
+    const motos = getMotosLista().filter(m => !nome || semAcento(m.dono).trim().toLowerCase() === nome);
+
+    sel.innerHTML = '<option value="">Sem moto vinculada</option>' +
+        motos.map(m => `<option value="${esc(m.id)}">${esc(m.placa)} — ${esc(m.marca)} ${esc(m.modelo)}</option>`).join('');
+
+    if (nome && motos.length === 1) {
+        sel.value = motos[0].id;
+    } else if (selecionadoAntes && motos.some(m => String(m.id) === String(selecionadoAntes))) {
+        sel.value = selecionadoAntes;
+    }
+}
+
+function aoSelecionarMotoAgendamento() {
+    const sel = document.getElementById('agMoto');
+    const clienteInput = document.getElementById('agCliente');
+    if (!sel || !clienteInput || !sel.value) return;
+
+    const moto = getMotosLista().find(m => String(m.id) === String(sel.value));
+    if (moto && moto.dono) {
+        clienteInput.value = moto.dono;
+    }
+}
+
+function abrirModalClientesAg() {
+    const modal = document.getElementById('modalClientesAg');
+    if (!modal) return;
+    const busca = document.getElementById('buscaClienteAg');
+    if (busca) busca.value = '';
+    renderClientesAgModal();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function fecharModalClientesAg() {
+    const modal = document.getElementById('modalClientesAg');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function renderClientesAgModal() {
+    const tbody = document.getElementById('listaClientesAgModal');
+    if (!tbody) return;
+    const termo = (document.getElementById('buscaClienteAg')?.value || '').trim().toLowerCase();
+    const lista = getUsuariosLista().filter(ehCliente).filter(u =>
+        !termo ||
+        (u.nome || '').toLowerCase().includes(termo) ||
+        (u.documento || '').toLowerCase().includes(termo) ||
+        (u.telefone || '').toLowerCase().includes(termo)
+    );
+
+    if (!lista.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum cliente encontrado.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = lista.map(u => `
+        <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 font-medium text-slate-100">${esc(u.nome)}</td>
+            <td class="py-3 text-slate-300">${esc(u.telefone || '-')}</td>
+            <td class="py-3 font-mono text-xs text-slate-400">${esc(u.documento || '-')}</td>
+            <td class="py-3 text-right">
+                <button type="button" onclick="selecionarClienteAg('${esc(u.id)}')" class="px-3 py-1.5 rounded-lg bg-[#e06666] hover:bg-[#d05555] text-white text-xs font-semibold transition">Selecionar</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function selecionarClienteAg(id) {
+    const u = getUsuariosLista().filter(ehCliente).find(x => String(x.id) === String(id));
+    if (!u) return;
+    document.getElementById('agCliente').value = u.nome || '';
+    carregarMotosAgendamento();
+    fecharModalClientesAg();
+}
+
 function abrirModal() {
     document.getElementById('modalData').innerText = formatarData(diaSelecionado);
     ['agHora', 'agServico', 'agCliente'].forEach(i => document.getElementById(i).value = '');
     document.getElementById('agErro').classList.add('hidden');
+    atualizarListaClientesAg();
+    carregarMotosAgendamento();
     const m = document.getElementById('modalAgendamento');
     m.classList.remove('hidden');
     m.classList.add('flex');
@@ -251,20 +437,25 @@ function fecharModal() {
 
 async function salvarAgendamento() {
     const hora = document.getElementById('agHora').value;
-    const servico = document.getElementById('agServico').value.trim();
+    let servico = document.getElementById('agServico').value.trim();
     const cliente = document.getElementById('agCliente').value.trim();
+    const motoId = document.getElementById('agMoto')?.value || '';
+
     if (!hora || !servico) {
         document.getElementById('agErro').classList.remove('hidden');
         return;
     }
-    agendamentos.push({ id: String(Date.now()), data: diaSelecionado, hora, servico, cliente, status: 'Agendado' });
-    gravar('oficina_agendamentos', agendamentos);
-    fecharModal();
-    renderAgendamentos();
-    renderCalendario();
-    if (typeof Api !== 'undefined' && Api.salvarConfig) {
-        try { await Api.salvarConfig({ agendamentos, coresDias }); } catch (e) {}
+
+    if (motoId) {
+        const moto = getMotosLista().find(m => String(m.id) === String(motoId));
+        if (moto && !servico.toUpperCase().includes(String(moto.placa).toUpperCase())) {
+            servico = `${servico} (${moto.placa} · ${moto.marca} ${moto.modelo})`;
+        }
     }
+
+    agendamentos.push({ id: String(Date.now()), data: diaSelecionado, hora, servico, cliente, status: 'Agendado' });
+    fecharModal();
+    await persistirAgendamentos();
 }
 
 function atualizarEstoque() {
@@ -291,16 +482,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         atualizarSetaSidebar(true);
     }
 
-    // Carregar dados atualizados do back-end
+    const cfOk = document.getElementById('cfAgOk');
+    if (cfOk) {
+        cfOk.addEventListener('click', () => {
+            const acao = cfAgAcao;
+            fecharConfirmAg();
+            if (acao) acao();
+        });
+    }
+
     if (typeof Api !== 'undefined' && Api.carregar) {
         try {
-            await Api.carregar('config', 'pecas');
+            await Api.carregar('config', 'pecas', 'motos', 'usuarios');
             if (Api.cache.config) {
                 coresDias = Api.cache.config.coresDias || {};
                 agendamentos = Api.cache.config.agendamentos || [];
                 gravar('oficina_cores_dias', coresDias);
                 gravar('oficina_agendamentos', agendamentos);
             }
+            if (Api.cache.motos) gravar('oficina_motos', Api.cache.motos);
+            if (Api.cache.usuarios) gravar('oficina_usuarios', Api.cache.usuarios);
         } catch (e) {
             console.warn('Usando armazenamento local (servidor indisponível):', e);
         }
@@ -311,31 +512,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderAgendamentos();
     destacarLinkAtual();
     atualizarEstoque();
+    atualizarListaClientesAg();
 
     document.getElementById('modalAgendamento').addEventListener('click', (e) => {
         if (e.target.id === 'modalAgendamento') fecharModal();
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharModal(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            fecharModal();
+            fecharConfirmAg();
+        }
+    });
 });
-
 
 /* ================= Relatório de Agendamentos ================= */
 function abrirModalRelatorioAgendamentos() {
     const modal = document.getElementById('modalRelatorioAgendamentos');
     if (!modal) return;
-    
+    atualizarListaClientesAg();
+
     const selPeriodo = document.getElementById('relAgPeriodo');
     if (selPeriodo) selPeriodo.value = 'diaSelecionado';
-    
+
     const hoje = chaveData(new Date());
     const dataIni = document.getElementById('relAgDataIni');
     const dataFim = document.getElementById('relAgDataFim');
     if (dataIni) dataIni.value = hoje;
     if (dataFim) dataFim.value = hoje;
-    
+
     aoMudarPeriodoRelAg();
     atualizarPreviaRelAg();
-    
+
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 }
@@ -351,7 +558,7 @@ function aoMudarPeriodoRelAg() {
     const periodo = document.getElementById('relAgPeriodo').value;
     const boxDatas = document.getElementById('relAgBoxDatas');
     if (!boxDatas) return;
-    
+
     if (periodo === 'custom') {
         boxDatas.classList.remove('hidden');
         boxDatas.classList.add('grid');
@@ -457,16 +664,11 @@ async function gerarPdfAgendamentos() {
         busca ? `Busca: "${busca}"` : null
     ].filter(Boolean);
 
-    const total = filtrados.length;
-    const agendados = filtrados.filter(a => a.status === 'Agendado').length;
-    const andamento = filtrados.filter(a => a.status === 'Em Andamento').length;
-    const concluidos = filtrados.filter(a => a.status === 'Concluído').length;
-
     const kpis = [
-        { rotulo: 'Total de Serviços / Motos', valor: total },
-        { rotulo: 'Agendados', valor: agendados },
-        { rotulo: 'Em Andamento', valor: andamento },
-        { rotulo: 'Concluídos', valor: concluidos }
+        { rotulo: 'Total de Serviços / Motos', valor: filtrados.length },
+        { rotulo: 'Agendados', valor: filtrados.filter(a => a.status === 'Agendado').length },
+        { rotulo: 'Em Andamento', valor: filtrados.filter(a => a.status === 'Em Andamento').length },
+        { rotulo: 'Concluídos', valor: filtrados.filter(a => a.status === 'Concluído').length }
     ];
 
     const colunas = ['Data', 'Horário', 'Cliente', 'Serviço / Moto', 'Status'];

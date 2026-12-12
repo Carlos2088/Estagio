@@ -8,11 +8,12 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="../../assets/lightmode.css">
+    <link rel="stylesheet" href="../../assets/theme.css">
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col font-sans">
 
     <!-- HEADER -->
-    <header class="bg-[#1C2541] border-b border-slate-800/80 px-8 py-4 flex items-center justify-between shadow-lg">
+    <header class="bg-[#1C2541] border-b border-slate-800/80 px-4 sm:px-8 py-4 flex flex-wrap gap-3 items-center justify-between shadow-lg">
         <div class="flex items-center space-x-4">
             <a href="../../menuPrincipal/index.html" class="text-slate-300 hover:text-white transition flex items-center space-x-2">
                 <i class="fa-solid fa-arrow-left text-lg"></i>
@@ -34,7 +35,12 @@
                 <input type="hidden" id="motoId">
                 
                 <div>
-                    <label class="block text-sm font-medium text-slate-300 mb-1.5">Dono / Cliente *</label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-sm font-medium text-slate-300">Dono / Cliente *</label>
+                        <button type="button" onclick="abrirModalClientesMoto()" class="text-xs text-[#E06666] hover:underline font-semibold flex items-center space-x-1">
+                            <i class="fa-solid fa-user-check"></i><span>Consultar Clientes</span>
+                        </button>
+                    </div>
                     <input type="text" id="dono" required placeholder="Nome do proprietário" class="w-full bg-[#0B132B] border border-slate-700/80 rounded-xl p-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E06666] focus:ring-1 focus:ring-[#E06666] transition">
                 </div>
 
@@ -75,6 +81,32 @@
             </form>
         </div>
     </main>
+
+    <!-- MODAL DE CONSULTA CLIENTES -->
+    <div id="modalClientesMoto" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div class="bg-[#1C2541] border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-6 border-b border-slate-800 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-slate-100">Consultar Clientes</h3>
+                <button type="button" onclick="fecharModalClientesMoto()" class="text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-4 border-b border-slate-800/60 bg-[#0B132B]/50">
+                <input type="text" id="buscaClienteMoto" oninput="renderClientesMotoModal()" placeholder="Pesquisar por nome, CPF/CNPJ ou telefone..." class="w-full bg-[#0B132B] border border-slate-700 rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#E06666]">
+            </div>
+            <div class="flex-1 overflow-y-auto p-4">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase">
+                            <th class="pb-2.5">Nome</th>
+                            <th class="pb-2.5">Telefone</th>
+                            <th class="pb-2.5">CPF / CNPJ</th>
+                            <th class="pb-2.5 text-right">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="listaClientesMotoModal" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL DE CONSULTA -->
     <div id="consultaModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">

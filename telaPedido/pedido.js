@@ -110,10 +110,14 @@ function preencherVendedor() {
   else if (login === 'admin') { $('vNome').value = 'admin'; $('vCargo').value = 'Administrador'; }
   else { $('vNome').value = login; $('vCargo').value = ''; }
 }
+function getClientesApenas() {
+  return getUsuarios().filter(u => u.nivelPermissao === 'Cliente' || String(u.cargo || '').trim().toLowerCase() === 'cliente');
+}
+
 function preencherCliente() {
   carregarMotos();
   const nome = $('cNome').value.trim().toLowerCase();
-  const u = getUsuarios().find(x => (x.nome || '').toLowerCase() === nome);
+  const u = getClientesApenas().find(x => (x.nome || '').toLowerCase() === nome);
   if (u) {
     if (!$('cNumero').value) $('cNumero').value = mascaraTelefone(u.telefone || '');
     if (!$('cDoc').value) $('cDoc').value = mascaraDocumento(u.documento || '');
@@ -800,7 +804,7 @@ async function gerarPdfVendas() {
 
 /* ===== Inicialização ===== */
 document.addEventListener('DOMContentLoaded', async () => {
-  $('listaClientes').innerHTML = getUsuarios().map(u => `<option value="${esc(u.nome)}">`).join('');
+  $('listaClientes').innerHTML = getClientesApenas().map(u => `<option value="${esc(u.nome)}">`).join('');
   if (ler('oficina_sidebar_oculta', false) && window.innerWidth >= 1024) { $('sidebar').classList.add('collapsed'); $('setaSidebar').className = 'fa-solid fa-angles-right'; }
   aplicarMascara('cDoc', 'documento'); aplicarMascara('cNumero', 'telefone');
   ligarValidacaoCampos(CAMPOS_CLIENTE);
@@ -812,7 +816,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await Api.carregar('pedidos', 'vendas', 'pecas', 'motos', 'usuarios');
       syncDados();
-      $('listaClientes').innerHTML = getUsuarios().map(u => `<option value="${esc(u.nome)}">`).join('');
+      $('listaClientes').innerHTML = getClientesApenas().map(u => `<option value="${esc(u.nome)}">`).join('');
     } catch (e) {
       console.warn('Servidor offline:', e);
     }
@@ -823,3 +827,114 @@ document.addEventListener('DOMContentLoaded', async () => {
   const h = location.hash.slice(1);
   mostrarAba(ABAS.includes(h) ? h : 'novo');
 });
+
+/* ===== Modal de Colaboradores e Cargos ===== */
+function abrirModalColaboradores() {
+  const modal = $('modalColaboradores');
+  if (!modal) return;
+  if ($('buscaColaborador')) $('buscaColaborador').value = '';
+  renderColaboradores();
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function fecharModalColaboradores() {
+  const modal = $('modalColaboradores');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function renderColaboradores() {
+  const tbody = $('listaColaboradores');
+  if (!tbody) return;
+  const termo = ($('buscaColaborador')?.value || '').trim().toLowerCase();
+  const colaboradores = getUsuarios().filter(u =>
+    u.nivelPermissao !== 'Cliente' && (u.cargo || '').toLowerCase() !== 'cliente'
+  ).filter(u =>
+    !termo ||
+    (u.nome || '').toLowerCase().includes(termo) ||
+    (u.cargo || '').toLowerCase().includes(termo) ||
+    (u.nivelPermissao || '').toLowerCase().includes(termo)
+  );
+
+  if (!colaboradores.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum colaborador encontrado.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = colaboradores.map(u => `
+    <tr class="hover:bg-slate-800/40 transition">
+      <td class="py-3 font-medium text-slate-100">${esc(u.nome)}</td>
+      <td class="py-3 text-slate-300">${esc(u.cargo || '-')}</td>
+      <td class="py-3"><span class="bg-[#E06666]/10 text-[#E06666] px-2.5 py-0.5 rounded-full text-xs font-medium">${esc(u.nivelPermissao || '-')}</span></td>
+      <td class="py-3 text-right">
+        <button type="button" onclick="selecionarColaborador('${esc(u.nome)}', '${esc(u.cargo || '')}')" class="px-3 py-1.5 rounded-lg bg-[#E06666] hover:bg-[#c95252] text-white text-xs font-semibold transition">Selecionar</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function selecionarColaborador(nome, cargo) {
+  if ($('vNome')) $('vNome').value = nome;
+  if ($('vCargo')) $('vCargo').value = cargo;
+  fecharModalColaboradores();
+  toast('Vendedor alterado para ' + nome + '.');
+}
+
+/* ===== Modal de Clientes ===== */
+function abrirModalClientesPedido() {
+  const modal = $('modalClientesPedido');
+  if (!modal) return;
+  if ($('buscaClientePedido')) $('buscaClientePedido').value = '';
+  renderClientesPedido();
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function fecharModalClientesPedido() {
+  const modal = $('modalClientesPedido');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function renderClientesPedido() {
+  const tbody = $('listaClientesPedidoModal');
+  if (!tbody) return;
+  const termo = ($('buscaClientePedido')?.value || '').trim().toLowerCase();
+  const lista = getClientesApenas().filter(u =>
+    !termo ||
+    (u.nome || '').toLowerCase().includes(termo) ||
+    (u.documento || '').toLowerCase().includes(termo) ||
+    (u.telefone || '').toLowerCase().includes(termo)
+  );
+
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum cliente encontrado.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = lista.map(u => `
+    <tr class="hover:bg-slate-800/40 transition">
+      <td class="py-3 font-medium text-slate-100">${esc(u.nome)}</td>
+      <td class="py-3 text-slate-300">${esc(u.telefone || '-')}</td>
+      <td class="py-3 font-mono text-xs text-slate-400">${esc(u.documento || '-')}</td>
+      <td class="py-3 text-right">
+        <button type="button" onclick="selecionarClientePedido('${esc(u.id)}')" class="px-3 py-1.5 rounded-lg bg-[#E06666] hover:bg-[#c95252] text-white text-xs font-semibold transition">Selecionar</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function selecionarClientePedido(id) {
+  const u = getClientesApenas().find(x => String(x.id) === String(id));
+  if (!u) return;
+  $('cNome').value = u.nome || '';
+  $('cNumero').value = mascaraTelefone(u.telefone || '');
+  $('cDoc').value = mascaraDocumento(u.documento || '');
+  limparErrosCampos($('aba-novo'));
+  carregarMotos();
+  fecharModalClientesPedido();
+  toast('Cliente selecionado: ' + u.nome);
+}

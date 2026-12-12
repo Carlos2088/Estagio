@@ -1,0 +1,191 @@
+/* ============================================================
+   MOTORPOINT - Tema Global, Backgrounds Animados e Barra Lateral
+   ============================================================ */
+
+/* Fundo enriquecido (bolinhas animadas em pulso suave são renderizadas via canvas) */
+body {
+  background-color: #090f20;
+  position: relative;
+}
+
+body main {
+  background-color: transparent !important;
+}
+
+/* Modo claro com fundo suave */
+body.light-mode {
+  background-color: #eef2f6 !important;
+}
+
+/* Checklist de senha compacto em 2 colunas no Cadastro de Usuário */
+#campoSenhaContainer ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0.25rem 1rem;
+  margin-top: 0.6rem;
+}
+
+/* Barra lateral refinada */
+aside#sidebar {
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  border-right: 1px solid rgba(51, 65, 85, 0.6);
+  box-shadow: 4px 0 24px -8px rgba(0, 0, 0, 0.5);
+}
+
+aside#sidebar nav > a,
+aside#sidebar nav > div > button {
+  border-radius: 0.75rem;
+  transition: all 0.2s ease;
+}
+
+aside#sidebar nav > a:hover,
+aside#sidebar nav > div > button:hover {
+  transform: translateX(2px);
+  background-color: rgba(30, 41, 59, 0.85);
+}
+
+aside#sidebar nav .nav-link.bg-\[\#e06666\]\/15 {
+  border-left: 3px solid #e06666;
+}
+
+body.light-mode aside#sidebar {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  border-right: 1px solid #e2e8f0 !important;
+  box-shadow: 4px 0 20px -10px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Cards e containers com acabamento mais limpo */
+header {
+  backdrop-filter: blur(12px);
+}
+
+/* Estilo das flechas de voltar nos cabeçalhos */
+header a[href*="menuPrincipal"] {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.75rem;
+  background-color: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  transition: all 0.2s ease;
+}
+
+header a[href*="menuPrincipal"]:hover {
+  background-color: #e06666;
+  border-color: #e06666;
+  color: #ffffff !important;
+  transform: translateX(-2px);
+}
+
+body.light-mode header a[href*="menuPrincipal"] {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+body.light-mode header a[href*="menuPrincipal"]:hover {
+  background-color: #e06666 !important;
+  border-color: #e06666 !important;
+  color: #ffffff !important;
+}
+
+/* Flechas dos campos <select> e inputs numéricos/data */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2.2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1rem;
+  padding-right: 2.4rem !important;
+  cursor: pointer;
+}
+
+body.light-mode select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23475569' stroke-width='2.2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E") !important;
+}
+
+input[type="number"],
+input[type="date"],
+input[type="time"] {
+  color-scheme: dark;
+}
+
+body.light-mode input[type="number"],
+body.light-mode input[type="date"],
+body.light-mode input[type="time"] {
+  color-scheme: light;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.mp-card {
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Paginação padrão nas consultas */
+.mp-paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid rgba(30, 41, 59, 0.8);
+  background: rgba(11, 19, 43, 0.45);
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+body.light-mode .mp-paginacao {
+  background: #f8fafc !important;
+  border-top-color: #e2e8f0 !important;
+  color: #475569 !important;
+}
+
+.mp-page-btn {
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.55rem;
+  border-radius: 0.5rem;
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  border: 1px solid rgba(51, 65, 85, 0.7);
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.mp-page-btn:hover:not(:disabled) {
+  border-color: #e06666;
+  color: #ffffff;
+}
+
+.mp-page-btn.active {
+  background: #e06666;
+  border-color: #e06666;
+  color: #ffffff;
+}
+
+.mp-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+body.light-mode .mp-page-btn {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-mode .mp-page-btn.active {
+  background: #e06666 !important;
+  border-color: #e06666 !important;
+  color: #ffffff !important;
+}
